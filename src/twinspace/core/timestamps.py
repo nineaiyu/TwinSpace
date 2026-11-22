@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from twinspace.core.i18n import t
 
@@ -19,6 +19,16 @@ def parse_iso_timestamp(value: str | None) -> datetime | None:
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
     return parsed
+
+
+def local_today() -> date:
+    """The local calendar day that relative labels are anchored to.
+
+    Relative captions ("today/yesterday") compare against this at paint time;
+    anything painted earlier goes stale once the day flips, so callers keep the
+    last painted day and re-render when it no longer matches.
+    """
+    return datetime.now().astimezone().date()
 
 
 def format_last_opened(

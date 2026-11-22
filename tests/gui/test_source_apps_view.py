@@ -110,6 +110,24 @@ def test_card_uses_tiles_and_running_pill_patches_in_place():
     assert card.btn_open.enabled is True  # one clone still idle
 
 
+def test_repaint_last_opened_reformats_source_app_tiles():
+    from datetime import datetime
+
+    from twinspace.core.timestamps import format_last_opened
+
+    records = [_record("WeChat-b2", "WeChat", "/Applications/WeChat.app")]
+    stamp = datetime.now().astimezone().replace(hour=5, minute=30).isoformat()
+    records[0].last_opened_at = stamp
+    view = _view(records)
+    tile = _card(view).tiles["WeChat-b2"]
+
+    # An app left open overnight keeps yesterday's frame of reference.
+    tile.last_opened_label.text = "stale"
+    view.repaint_last_opened()
+
+    assert tile.last_opened_label.text == format_last_opened(stamp, compact=True)
+
+
 def test_clicking_a_tile_paints_the_selection_pill():
     records = [
         _record("WeChat-b2", "WeChat", "/Applications/WeChat.app"),

@@ -432,6 +432,32 @@ def test_opening_an_app_records_and_paints_last_opened(toga_app, tmp_path):
     assert tile.last_opened_label.text
 
 
+def test_repaint_last_opened_reformats_environment_tiles(toga_app, tmp_path):
+    from twinspace.core.timestamps import format_last_opened
+
+    state = _environment_state(tmp_path)
+    service = EnvironmentService(state_manager=state)
+    service.running_clones = lambda name=None: set()
+    view = EnvironmentListView(environment_service=service)
+    asyncio.run(view.refresh_environments())
+
+    stamp = datetime.now().astimezone().replace(hour=5, minute=30).isoformat()
+    record = next(
+        item
+        for env in view._environments
+        for item in env.records
+        if item.clone_name == "ZCode-phone1"
+    )
+    record.last_opened_at = stamp
+    tile = view._cards["phone1"].tiles["ZCode-phone1"]
+
+    # An app left open overnight keeps yesterday's frame of reference.
+    tile.last_opened_label.text = "stale"
+    view.repaint_last_opened()
+
+    assert tile.last_opened_label.text == format_last_opened(stamp, compact=True)
+
+
 def test_tile_click_forwards_the_selection_intent(toga_app):
     seen: list[tuple[str, str]] = []
     tile = _make_tile(on_select=lambda t, intent: seen.append((t.clone_name, intent)))

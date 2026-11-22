@@ -1093,6 +1093,65 @@ def test_repaint_clone_version_repaints_the_card_in_grid_mode():
     assert view._render_signature == view._view_signature()
 
 
+def test_repaint_last_opened_reformats_grid_cards():
+    from datetime import datetime
+
+    from twinspace.core.timestamps import format_last_opened
+
+    view = CloneListView()
+    stamp = datetime.now().astimezone().replace(hour=5, minute=30).isoformat()
+    record = CloneRecord(
+        clone_name="TG2",
+        source_app="Telegram",
+        source_path="/Applications/Telegram.app",
+        bundle_id="ru.keepcoder.Telegram",
+        strategy="hard_clone",
+        dest_path="/Apps/TG2.app",
+        data_dir="/Data/TG2",
+        created_at="2026-08-19T00:00:00Z",
+        last_opened_at=stamp,
+    )
+    view._raw_clones = [record]
+    view._records_by_name = {record.clone_name: record}
+    view._apply_filter()
+    view.on_view_mode_changed("grid")
+    card = view._grid_cards[0]
+
+    # An app left open overnight keeps yesterday's frame of reference.
+    card.last_opened_label.text = "stale"
+    view.repaint_last_opened()
+
+    assert card.last_opened_label.text == format_last_opened(stamp)
+
+
+def test_repaint_last_opened_rewrites_table_rows():
+    from datetime import datetime
+
+    view = CloneListView()
+    stamp = datetime.now().astimezone().replace(hour=5, minute=30).isoformat()
+    record = CloneRecord(
+        clone_name="TG2",
+        source_app="Telegram",
+        source_path="/Applications/Telegram.app",
+        bundle_id="ru.keepcoder.Telegram",
+        strategy="hard_clone",
+        dest_path="/Apps/TG2.app",
+        data_dir="/Data/TG2",
+        created_at="2026-08-19T00:00:00Z",
+        last_opened_at=stamp,
+    )
+    view._raw_clones = [record]
+    view._records_by_name = {record.clone_name: record}
+    view._apply_filter()
+    assert "5:30" in view.table.data[0].last_opened
+
+    later = datetime.now().astimezone().replace(hour=9, minute=15).isoformat()
+    record.last_opened_at = later
+    view.repaint_last_opened()
+
+    assert "9:15" in view.table.data[0].last_opened
+
+
 def test_update_clone_refreshes_each_clone_right_after_its_rebuild():
     async def _test():
         view = CloneListView()

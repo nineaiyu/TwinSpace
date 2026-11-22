@@ -1824,6 +1824,17 @@ class SourceAppsView(toga.Box):
         """LaunchHistory reported that a clone bundle just started."""
         self._apply_last_opened(clone_name, timestamp)
 
+    def repaint_last_opened(self) -> None:
+        """Re-format the relative last-opened captions after the day flips.
+
+        The captions compare against the clock at paint time, so an app left
+        open overnight keeps yesterday's "today 5:30" until this re-renders
+        them from the stored timestamps. Pooled (hidden) cards re-read the
+        fresh captions when ``_sync_cards`` places them again.
+        """
+        for card, _signature in self._cards.values():
+            card.patch_last_opened()
+
     def _apply_last_opened(self, clone_name: str, timestamp: str) -> None:
         record = self._record_by_name.get(clone_name)
         if record is not None:

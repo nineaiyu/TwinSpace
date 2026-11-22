@@ -16,6 +16,7 @@ from twinspace.core.config import get_config_value
 from twinspace.core.i18n import t
 from twinspace.core.logger import get_logger
 from twinspace.core.resources import get_app_icon_path
+from twinspace.core.timestamps import local_today
 
 logger = get_logger("gui.app")
 from twinspace.gui import cocoa_events
@@ -120,6 +121,9 @@ class TwinSpaceApp(toga.App):
         self._is_exiting: bool = False
         self._quick_launcher: Any | None = None
         self._last_auto_refresh: dict[str, float] = {}
+        # Day the painted "last opened" captions were formatted against; the
+        # day watch re-renders them when the local calendar moves ahead.
+        self._painted_date = local_today()
         super().__init__(
             formal_name=formal_name,
             app_id=app_id,
@@ -243,8 +247,36 @@ class TwinSpaceApp(toga.App):
             auto_backup_loop(self.environment_service, lambda: self._is_exiting)
         )
 
+        # Relative "last opened" captions go stale across midnight; re-check
+        # the calendar day on a low-frequency poll and whenever the app comes
+        # back to the front (covers the wake-from-sleep case).
+        cocoa_events.attach_activation_observer(self, self._repaint_last_opened_if_due)
+        self.safe_create_task(self._last_opened_day_watch())
+
         # macOS menu bar commands with HIG daily-driver keyboard shortcuts.
         self._register_commands()
+
+    # An app left open overnight paints "今天 5:30" with yesterday's frame of
+    # reference; a minute-level poll is plenty for a caption, and the app
+    # activation hook makes the correction immediate on the first look.
+    _LAST_OPENED_POLL_SECONDS = 60
+
+    async def _last_opened_day_watch(self) -> None:
+        """Re-render "last opened" captions once per calendar day change."""
+        while not self._is_exiting:
+            await asyncio.sleep(self._LAST_OPENED_POLL_SECONDS)
+            self._repaint_last_opened_if_due()
+
+    def _repaint_last_opened_if_due(self) -> None:
+        """Repaint painted last-opened captions when the local day flipped."""
+        today = local_today()
+        if self._painted_date == today:
+            return
+        self._painted_date = today
+        for attr in self._VIEW_ATTRS.values():
+            repaint = getattr(getattr(self, attr, None), "repaint_last_opened", None)
+            if repaint is not None:
+                repaint()
 
     def _register_commands(self) -> None:
         """Install the app menu (File / View groups) and its keyboard shortcuts."""

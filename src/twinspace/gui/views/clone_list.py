@@ -916,6 +916,21 @@ class CloneListView(toga.Box):
         """LaunchHistory reported that a clone bundle just started."""
         self._apply_last_opened(clone_name, timestamp)
 
+    def repaint_last_opened(self) -> None:
+        """Re-format the relative last-opened captions after the day flips.
+
+        The captions compare against the clock at paint time, so an app left
+        open overnight keeps yesterday's "today 5:30" until this re-renders
+        them from the stored timestamps.
+        """
+        for card in self._grid_cards:
+            card.set_last_opened(getattr(card.record, "last_opened_at", ""))
+        if self.view_mode != "grid" and self._filtered_clones:
+            try:
+                self.table.data = [self._table_row(r) for r in self._filtered_clones]
+            except Exception:
+                logger.debug("Could not refresh the last-opened cells", exc_info=True)
+
     async def _record_opened(self, clone_name: str) -> None:
         """Persist the launch, then paint the returned timestamp immediately."""
         loop = asyncio.get_running_loop()

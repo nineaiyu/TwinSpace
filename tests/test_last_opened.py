@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 from twinspace.core.i18n import set_language
 from twinspace.core.state import CloneRecord, StateManager
-from twinspace.core.timestamps import format_last_opened, parse_iso_timestamp
+from twinspace.core.timestamps import format_last_opened, local_today, parse_iso_timestamp
 
 
 def _local_time(days_ago: int, hour: int, minute: int, *, now: datetime) -> str:
@@ -79,6 +79,10 @@ def test_format_last_opened_chinese_buckets():
 def test_format_last_opened_returns_empty_for_missing_value():
     assert format_last_opened("") == ""
     assert format_last_opened("garbage") == ""
+
+
+def test_local_today_matches_the_local_calendar():
+    assert local_today() == datetime.now().astimezone().date()
 
 
 def test_mark_opened_by_clone_name(tmp_path):

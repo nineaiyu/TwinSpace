@@ -292,3 +292,46 @@ def test_startup_environment_check_stays_on_normal():
 
 
 
+
+
+def test_repaint_last_opened_only_fires_when_the_day_flips():
+    from datetime import date
+
+    from twinspace.core.timestamps import local_today
+
+    app = TwinSpaceApp("TwinSpace", "com.twinspace.app")
+    app.clone_view = MagicMock()
+
+    # Same day as the painted captions: nothing to do.
+    app._painted_date = local_today()
+    app._repaint_last_opened_if_due()
+    app.clone_view.repaint_last_opened.assert_not_called()
+
+    # Views that were never built are skipped instead of crashing the poll.
+    app.environment_view = None
+    app._painted_date = date(2020, 1, 1)
+    app._repaint_last_opened_if_due()
+
+    app.clone_view.repaint_last_opened.assert_called_once()
+    assert app._painted_date == local_today()
+
+
+def test_last_opened_day_watch_polls_until_exiting():
+    import asyncio
+
+    async def _test():
+        app = TwinSpaceApp("TwinSpace", "com.twinspace.app")
+        app._LAST_OPENED_POLL_SECONDS = 0.01
+        repaints = 0
+
+        def _repaint():
+            nonlocal repaints
+            repaints += 1
+            if repaints >= 3:
+                app._is_exiting = True
+
+        app._repaint_last_opened_if_due = _repaint
+        await TwinSpaceApp._last_opened_day_watch(app)
+        assert repaints == 3
+
+    asyncio.run(_test())

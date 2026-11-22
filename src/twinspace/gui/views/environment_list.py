@@ -415,6 +415,24 @@ class EnvironmentListView(toga.Box):
         """LaunchHistory reported that a clone bundle just started."""
         self._apply_last_opened(clone_name, timestamp)
 
+    def repaint_last_opened(self) -> None:
+        """Re-format the relative last-opened captions after the day flips.
+
+        The captions compare against the clock at paint time, so an app left
+        open overnight keeps yesterday's "today 5:30" until this re-renders
+        them from the stored timestamps.
+        """
+        stamps = {
+            record.clone_name: getattr(record, "last_opened_at", "")
+            for env in self._environments
+            for record in env.records
+        }
+        for state in self._cards.values():
+            for clone_name, tile in state.tiles.items():
+                stamp = stamps.get(clone_name)
+                if stamp is not None:
+                    tile.set_last_opened(stamp)
+
     def _apply_last_opened(self, clone_name: str, timestamp: str) -> None:
         """Repaint one tile's last-opened caption without rebuilding the card."""
         for env in self._environments:
