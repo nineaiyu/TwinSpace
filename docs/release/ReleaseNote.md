@@ -2,6 +2,15 @@ English | [简体中文](ReleaseNote_zh.md)
 
 # TwinSpace Release Notes
 
+## [v1.12.0] - 2026-12-21
+
+### ✨ New
+- **Disable / Enable apps**: right-click any app tile on the Source Apps and Environments pages to "Disable" or "Enable" it; a source-app card's context menu and `⋯` menu also provide "Disable All / Enable All". The disabled flag is persisted in `clones.yaml` and enforced globally: launching (double-click, tile menu, Quick Launcher, tray/Dock menus, CLI `open`), updating/rebuilding, editing, Open All, Switch Environment, Update All, Rebuild All, batch actions, and CLI `env open` / `env update` all skip or refuse disabled apps; they are excluded from update badges and update counts.
+- **Unmistakable disabled state**: disabled tiles dim their icon, grey the caption and show a "Disabled" badge; source-app and environment cards show a "N disabled" chip or "Disabled" when the whole group is frozen, with batch buttons greyed out when nothing is available; the All-Clones cards/table rows and the detail window mark disabled apps and grey out blocked actions. Running apps must be closed before they can be disabled; Details, Reveal in Finder and Delete remain available.
+
+### 🩹 Fixes
+- **"Last opened" labels refresh after midnight**: relative timestamps now repaint immediately when the day flips instead of keeping yesterday's wording until the next refresh.
+
 ## [v1.11.0] - 2026-11-22
 
 ### ✨ New
