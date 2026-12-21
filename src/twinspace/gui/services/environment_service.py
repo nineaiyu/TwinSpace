@@ -32,7 +32,10 @@ class EnvironmentService(EnvironmentManager):
         clone_service: CloneService | None = None,
         state_manager: StateManager | None = None,
     ):
-        super().__init__(
-            clone_service=clone_service or CloneService(),
-            state_manager=state_manager,
-        )
+        if clone_service is None:
+            clone_service = (
+                CloneService(state_file=state_manager.state_file)
+                if state_manager is not None
+                else CloneService()
+            )
+        super().__init__(clone_service=clone_service, state_manager=state_manager)

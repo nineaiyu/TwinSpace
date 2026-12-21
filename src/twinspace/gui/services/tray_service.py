@@ -261,6 +261,11 @@ class TrayService:
             if state_manager is None:
                 return
             records = state_manager.load()
+            records = [
+                record
+                for record in records
+                if not getattr(record, "disabled", False)
+            ]
             records.sort(key=_tray_recent_key, reverse=True)
 
             header = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
@@ -414,7 +419,7 @@ class TrayService:
                     ),
                     None,
                 )
-            if record is None:
+            if record is None or getattr(record, "disabled", False):
                 return
             loop = getattr(self.app, "loop", None)
             if clone_view is not None and loop is not None and loop.is_running():

@@ -41,6 +41,7 @@ class CloneRecord:
     env_group: str = ""
     env_dir: str = ""
     env_overrides: dict[str, str] = field(default_factory=dict)
+    disabled: bool = False
 
 
 import contextlib
@@ -458,6 +459,8 @@ class StateManager:
                     item["language"] = "system"
                 if "injection_strategy" not in item or not item["injection_strategy"]:
                     item["injection_strategy"] = "auto"
+                if item.get("disabled") is None:
+                    item["disabled"] = False
                 try:
                     rec = CloneRecord(**item)
                     # Migrate legacy embedded password from proxy_summary to Keychain
@@ -577,6 +580,41 @@ class StateManager:
             if r.clone_name == clone_name:
                 return r
         return None
+
+    def set_clone_disabled(self, clone_name: str, disabled: bool) -> CloneRecord | None:
+        """Persist the disabled flag of one clone under lock."""
+        with _file_lock(self.lock_file):
+            records = self.load()
+            for record in records:
+                if record.clone_name != clone_name:
+                    continue
+                wanted = bool(disabled)
+                if bool(getattr(record, "disabled", False)) != wanted:
+                    record.disabled = wanted
+                    self.save(records)
+                return record
+            return None
+
+    def set_clones_disabled(
+        self, clone_names: Iterable[str], disabled: bool
+    ) -> list[CloneRecord]:
+        """Persist the disabled flag for several clones in one state write."""
+        names = set(clone_names)
+        wanted = bool(disabled)
+        with _file_lock(self.lock_file):
+            records = self.load()
+            matched: list[CloneRecord] = []
+            changed = False
+            for record in records:
+                if record.clone_name not in names:
+                    continue
+                matched.append(record)
+                if bool(getattr(record, "disabled", False)) != wanted:
+                    record.disabled = wanted
+                    changed = True
+            if changed:
+                self.save(records)
+            return matched
 
     def mark_opened(
         self,

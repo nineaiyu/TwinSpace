@@ -510,6 +510,7 @@ class CloneListView(toga.Box):
             getattr(record, "notes", "") or "",
             record.created_at,
             getattr(record, "last_opened_at", "") or "",
+            bool(getattr(record, "disabled", False)),
             (
                 (status.current, status.latest, status.needs_update, status.needs_downgrade)
                 if status
@@ -851,8 +852,11 @@ class CloneListView(toga.Box):
         )
         notes_raw = (getattr(record, "notes", "") or "").replace("\n", " ").replace("\r", "")
         notes_display = (notes_raw[:40] + "…") if len(notes_raw) > 40 else notes_raw
+        name_cell = record.clone_name
+        if getattr(record, "disabled", False):
+            name_cell = f"{name_cell} · {t('app_tile_disabled')}"
         return (
-            record.clone_name,
+            name_cell,
             record.source_app,
             getattr(record, "env_group", "") or "—",
             record.strategy,
@@ -946,11 +950,26 @@ class CloneListView(toga.Box):
                 records = [single]
 
         count = len(records)
-        has_busy = any(r.clone_name in self._busy_clones for r in records)
+        has_launchable = any(
+            not getattr(r, "disabled", False)
+            and r.clone_name not in self._busy_clones
+            for r in records
+        )
         # Update/delete refuse running clones at the core; keep the buttons
         # enabled while at least one selectable record is idle.
         has_idle = any(
             r.clone_name not in self._busy_clones and r.clone_name not in self._running_clones
+            for r in records
+        )
+        has_updatable = any(
+            not getattr(r, "disabled", False)
+            and r.clone_name not in self._busy_clones
+            and r.clone_name not in self._running_clones
+            for r in records
+        )
+        has_editable = any(
+            not getattr(r, "disabled", False)
+            and r.clone_name not in self._busy_clones
             for r in records
         )
         if self.view_mode == "list":
@@ -969,24 +988,24 @@ class CloneListView(toga.Box):
             self.btn_delete_table.enabled = False
             self.btn_delete_table.text = t("btn_delete")
         elif count == 1:
-            self.btn_launch_table.enabled = not has_busy
+            self.btn_launch_table.enabled = has_launchable
             self.btn_launch_table.text = t("btn_launch")
             self.btn_close_table.enabled = True
             self.btn_close_table.text = t("btn_close")
             self.btn_open_dir_table.enabled = True
-            self.btn_update_table.enabled = has_idle
+            self.btn_update_table.enabled = has_updatable
             self.btn_update_table.text = t("btn_update")
-            self.btn_edit_table.enabled = not has_busy
+            self.btn_edit_table.enabled = has_editable
             self.btn_detail_table.enabled = True
             self.btn_delete_table.enabled = has_idle
             self.btn_delete_table.text = t("btn_delete")
         else:  # count >= 2: batch open / close / update / delete
-            self.btn_launch_table.enabled = not has_busy
+            self.btn_launch_table.enabled = has_launchable
             self.btn_launch_table.text = t("btn_batch_open", count=count)
             self.btn_close_table.enabled = True
             self.btn_close_table.text = t("btn_batch_close", count=count)
             self.btn_open_dir_table.enabled = False
-            self.btn_update_table.enabled = has_idle
+            self.btn_update_table.enabled = has_updatable
             self.btn_update_table.text = t("btn_batch_update", count=count)
             self.btn_edit_table.enabled = False
             self.btn_detail_table.enabled = False
@@ -1103,7 +1122,13 @@ class CloneListView(toga.Box):
                 record.clone_name: record for record in self._raw_clones
             }
             self._update_status = await loop.run_in_executor(
-                None, update_statuses, self._raw_clones
+                None,
+                update_statuses,
+                [
+                    record
+                    for record in self._raw_clones
+                    if not getattr(record, "disabled", False)
+                ],
             )
             self._rebuild_path_index()
             running = self._snapshot_running_clones()
@@ -1284,9 +1309,19 @@ class CloneListView(toga.Box):
     def _card_batch_entries(self) -> tuple[cocoa_events.MenuEntry, ...]:
         """Context menu of a card that belongs to a multi-selection."""
         count = len(self._selected_names)
+        selected = [
+            record
+            for record in self._filtered_clones
+            if record.clone_name in self._selected_names
+        ]
+        has_enabled = any(
+            not getattr(record, "disabled", False) for record in selected
+        )
         return (
             cocoa_events.MenuEntry(
-                "card_batch_open", t("clone_menu_batch_open", count=count)
+                "card_batch_open",
+                t("clone_menu_batch_open", count=count),
+                enabled=has_enabled,
             ),
             cocoa_events.MenuEntry(
                 "card_batch_close", t("clone_menu_batch_close", count=count)
@@ -1294,6 +1329,7 @@ class CloneListView(toga.Box):
             cocoa_events.MenuEntry(
                 "card_batch_update",
                 t("clone_menu_batch_update", count=count),
+                enabled=has_enabled,
                 separator=True,
             ),
             cocoa_events.MenuEntry(
@@ -1361,17 +1397,22 @@ class CloneListView(toga.Box):
         """Per-clone menu of one table row, mirroring the card menu."""
         busy = record.clone_name in self._busy_clones
         running = record.clone_name in self._running_clones
+        disabled = bool(getattr(record, "disabled", False))
         return (
-            cocoa_events.MenuEntry("launch", t("btn_launch"), enabled=not busy),
+            cocoa_events.MenuEntry(
+                "launch", t("btn_launch"), enabled=not busy and not disabled
+            ),
             cocoa_events.MenuEntry("open_dir", t("btn_open_dir_short")),
             cocoa_events.MenuEntry("open_data_dir", t("btn_open_data_dir_short")),
             cocoa_events.MenuEntry(
                 "update",
                 t("btn_update_short"),
-                enabled=not busy and not running,
+                enabled=not busy and not running and not disabled,
                 separator=True,
             ),
-            cocoa_events.MenuEntry("edit", t("btn_edit_short"), enabled=not busy),
+            cocoa_events.MenuEntry(
+                "edit", t("btn_edit_short"), enabled=not busy and not disabled
+            ),
             cocoa_events.MenuEntry("detail", t("btn_detail_short")),
             cocoa_events.MenuEntry(
                 "delete",
@@ -1661,6 +1702,16 @@ class CloneListView(toga.Box):
     async def on_launch_clone(self, record: Optional[CloneRecord]):
         if not record:
             return
+        if getattr(record, "disabled", False):
+            logger.info(
+                "Refused launch for disabled clone '%s'", record.clone_name
+            )
+            if self.app_instance and hasattr(self.app_instance, "main_window"):
+                await self.app_instance.main_window.info_dialog(
+                    t("app_disabled_dialog_title"),
+                    t("app_disabled_dialog_msg", app=record.clone_name),
+                )
+            return
         dest_path = Path(record.dest_path)
         logger.info(f"Launching clone '{record.clone_name}' at '{dest_path}'")
         if not dest_path.exists():
@@ -1742,6 +1793,9 @@ class CloneListView(toga.Box):
     async def on_edit_clone(self, record: Optional[CloneRecord]):
         if not record:
             return
+        if getattr(record, "disabled", False):
+            logger.info("Refused edit for disabled clone '%s'", record.clone_name)
+            return
 
         async def _save_cb(updated_record: CloneRecord):
             await self.clone_service.update_clone_record(updated_record)
@@ -1768,6 +1822,11 @@ class CloneListView(toga.Box):
             return
         if len(records) == 1:
             await self.on_launch_clone(records[0])
+            return
+        records = [
+            record for record in records if not getattr(record, "disabled", False)
+        ]
+        if not records:
             return
 
         loop = asyncio.get_running_loop()
@@ -1877,7 +1936,9 @@ class CloneListView(toga.Box):
         active_records = [
             r
             for r in records
-            if r.clone_name not in self._busy_clones and r.clone_name not in self._running_clones
+            if not getattr(r, "disabled", False)
+            and r.clone_name not in self._busy_clones
+            and r.clone_name not in self._running_clones
         ]
         if not active_records:
             return

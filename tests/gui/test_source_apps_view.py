@@ -19,7 +19,13 @@ from twinspace.gui.views.source_apps_view import (
 )
 
 
-def _record(name: str, source_app: str, source_path: str) -> CloneRecord:
+def _record(
+    name: str,
+    source_app: str,
+    source_path: str,
+    *,
+    disabled: bool = False,
+) -> CloneRecord:
     return CloneRecord(
         clone_name=name,
         source_app=source_app,
@@ -29,6 +35,7 @@ def _record(name: str, source_app: str, source_path: str) -> CloneRecord:
         dest_path=f"/Apps/{name}.app",
         data_dir=f"/Data/{name}",
         created_at="2026-08-20T10:00:00",
+        disabled=disabled,
     )
 
 
@@ -645,5 +652,123 @@ def test_refresh_reuses_cards_when_nothing_changed():
         # Same clone set, same cards: a refresh patches instead of remounting.
         assert _card(view) is card_before
         assert view._rendered is True
+
+    asyncio.run(_test())
+
+
+def test_disabled_tile_and_card_menu_state():
+    records = [
+        _record("WeChat-b2", "WeChat", "/Applications/WeChat.app", disabled=True),
+        _record("WeChat-work", "WeChat", "/Applications/WeChat.app"),
+    ]
+    view = _view(records)
+    card = _card(view)
+    tile = card.tiles["WeChat-b2"]
+
+    assert tile.disabled is True
+    assert tile.update_label.text == t("app_tile_disabled")
+    assert t("app_disabled_tooltip") in tile.tooltip
+    tile_entries = {entry.key: entry for entry in tile._menu_entries()}
+    assert tile_entries["open"].enabled is False
+    assert tile_entries["update"].enabled is False
+    assert tile_entries["edit"].enabled is False
+    assert tile_entries["enable"].enabled is True
+    assert "disable" not in tile_entries
+
+    assert card.disabled_badge.text == t("disabled_count_badge", count=1)
+    group_entries = {entry.key: entry for entry in card._menu_entries()}
+    assert group_entries["disable_all"].enabled is True
+    assert group_entries["enable_all"].enabled is True
+
+
+def test_all_disabled_group_shows_disabled_state():
+    records = [
+        _record("WeChat-b2", "WeChat", "/Applications/WeChat.app", disabled=True),
+        _record("WeChat-work", "WeChat", "/Applications/WeChat.app", disabled=True),
+    ]
+    view = _view(records)
+    card = _card(view)
+
+    assert card.label_pill.text == t("app_tile_disabled")
+    assert card.disabled_badge.text == ""
+    assert card.btn_open.enabled is False
+    assert card.tiles["WeChat-b2"].disabled is True
+    entries = {entry.key: entry for entry in card._menu_entries()}
+    assert entries["open_all"].enabled is False
+    assert entries["disable_all"].enabled is False
+    assert entries["enable_all"].enabled is True
+
+
+def test_toggle_disabled_writes_state_and_refreshes():
+    async def _test():
+        records = [_record("WeChat-b2", "WeChat", "/Applications/WeChat.app")]
+        view = _view(records)
+        view.clone_service.set_clone_disabled = AsyncMock()
+        view.refresh_sources = AsyncMock()
+
+        await view._toggle_disabled(view._records[0])
+        view.clone_service.set_clone_disabled.assert_awaited_once_with(
+            "WeChat-b2", True
+        )
+        view.refresh_sources.assert_awaited_once()
+
+        # A running clone cannot be disabled until it is closed.
+        view.clone_service.set_clone_disabled.reset_mock()
+        view._running = {"WeChat-b2"}
+        await view._toggle_disabled(view._records[0])
+        view.clone_service.set_clone_disabled.assert_not_awaited()
+
+    asyncio.run(_test())
+
+
+def test_group_disable_and_enable_write_all_clones():
+    async def _test():
+        records = [
+            _record("WeChat-b2", "WeChat", "/Applications/WeChat.app", disabled=True),
+            _record("WeChat-work", "WeChat", "/Applications/WeChat.app"),
+        ]
+        view = _view(records)
+        view.clone_service.set_clones_disabled = AsyncMock()
+        view.refresh_sources = AsyncMock()
+        names = ["WeChat-b2", "WeChat-work"]
+
+        await view._disable_all(view._groups[0])
+        view.clone_service.set_clones_disabled.assert_awaited_once_with(names, True)
+
+        view.clone_service.set_clones_disabled.reset_mock()
+        view._running = {"WeChat-work"}
+        await view._disable_all(view._groups[0])
+        view.clone_service.set_clones_disabled.assert_not_awaited()
+
+        await view._enable_all(view._groups[0])
+        view.clone_service.set_clones_disabled.assert_awaited_once_with(names, False)
+
+    asyncio.run(_test())
+
+
+def test_disabled_clone_excluded_from_updates_and_open_all():
+    async def _test():
+        records = [
+            _record("WeChat-b2", "WeChat", "/Applications/WeChat.app", disabled=True),
+            _record("WeChat-work", "WeChat", "/Applications/WeChat.app"),
+        ]
+        view = _view(records)
+        view._status = {
+            "WeChat-b2": AppUpdate("1.0", "2.0", True),
+            "WeChat-work": AppUpdate("1.0", "2.0", True),
+        }
+        view._sync_cards()
+        card = _card(view)
+        assert view._group_updates(view._groups[0]) == 1
+        assert view._needs_sync("WeChat-b2") is False
+        assert view._needs_sync("WeChat-work") is True
+        assert "(1)" in card.btn_update.text
+        assert card.tiles["WeChat-b2"].update_label.text == t("app_tile_disabled")
+
+        with patch("twinspace.gui.views.source_apps_view.subprocess.Popen") as popen:
+            await view._open_all(view._groups[0])
+        assert popen.call_count == 1
+        assert "WeChat-work.app" in str(popen.call_args[0][0][1])
+        assert view._running == {"WeChat-work"}
 
     asyncio.run(_test())

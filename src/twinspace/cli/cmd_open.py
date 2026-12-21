@@ -51,6 +51,9 @@ def open_clone(clone_name: str, url: str | None) -> None:
     if record is None:
         click.echo(t("cli_open_not_found", name=clone_name))
         sys.exit(1)
+    if getattr(record, "disabled", False):
+        click.echo(t("cli_open_disabled", name=clone_name))
+        sys.exit(1)
 
     dest_path = Path(record.dest_path)
     if not dest_path.exists():

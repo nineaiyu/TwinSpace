@@ -392,6 +392,21 @@ def set_hover_background(
         logger.debug("Hover background update failed", exc_info=True)
 
 
+def set_widget_opacity(widget: Any, opacity: float) -> None:
+    """Set the native view's alpha value; silently no-op without AppKit."""
+    try:
+        native = native_of(widget)
+    except Exception:
+        return
+    if native is None:
+        return
+    try:
+        if hasattr(native, "setAlphaValue_"):
+            native.setAlphaValue_(float(opacity))
+    except Exception:
+        logger.debug("Could not set widget opacity", exc_info=True)
+
+
 def _hex_to_ns_color(value: str) -> Any | None:
     text = value.strip().lstrip("#")
     if len(text) != 6:

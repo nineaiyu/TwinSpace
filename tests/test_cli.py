@@ -1,5 +1,7 @@
 """Tests for TwinSpace CLI entrypoint."""
 
+from unittest.mock import patch
+
 from click.testing import CliRunner
 
 from twinspace.cli.main import cli
@@ -89,5 +91,25 @@ def test_cli_subcommands_english_help():
     res = runner.invoke(cli, ["wizard", "--help"])
     assert res.exit_code == 0
     assert "Interactive cloning wizard." in res.output
+
+
+def test_cli_open_refuses_disabled_clone():
+    from twinspace.core.state import CloneRecord
+
+    record = CloneRecord(
+        clone_name="App1",
+        source_app="App",
+        source_path="/Applications/App.app",
+        bundle_id="com.example.app",
+        strategy="hard_clone",
+        dest_path="/Applications/App1.app",
+        data_dir="/tmp/App1",
+        created_at="2026-08-20T00:00:00Z",
+        disabled=True,
+    )
+    with patch("twinspace.cli.cmd_open.StateManager.load", return_value=[record]):
+        result = CliRunner().invoke(cli, ["open", "App1"])
+    assert result.exit_code == 1
+    assert "disabled" in result.output.lower()
 
 

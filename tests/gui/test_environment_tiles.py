@@ -876,6 +876,157 @@ def test_multi_selection_swaps_the_tile_menu_for_batch_actions(toga_app, tmp_pat
     assert tiles["Chrome-phone1"]._menu_entries()[0].key == "open"
 
 
+def test_disabled_tile_visuals_menu_and_callbacks(toga_app):
+    calls: list[str] = []
+    callbacks = {
+        "on_open": lambda: calls.append("open"),
+        "on_close": lambda: calls.append("close"),
+        "on_edit": lambda: calls.append("edit"),
+        "on_reveal": lambda: calls.append("reveal"),
+        "on_update": lambda: calls.append("update"),
+        "on_delete": lambda: calls.append("delete"),
+        "on_toggle_disabled": lambda: calls.append("toggle"),
+    }
+    tile = _make_tile(disabled=True, **callbacks)
+    normal = _make_tile(**callbacks)
+
+    assert tile.disabled is True
+    assert tile.update_label.text == t("app_tile_disabled")
+    assert str(tile.name_label.style.color) != str(normal.name_label.style.color)
+    assert t("app_disabled_tooltip") in tile.tooltip
+
+    entries = {entry.key: entry for entry in tile._menu_entries()}
+    assert entries["open"].enabled is False
+    assert entries["update"].enabled is False
+    assert entries["edit"].enabled is False
+    assert entries["enable"].enabled is True
+    assert entries["reveal"].enabled is True
+    assert entries["delete"].enabled is True
+    assert "disable" not in entries
+
+    tile._handle_double_click()
+    tile._handle_menu("open")
+    tile._handle_menu("update")
+    tile._handle_menu("edit")
+    assert calls == []
+    tile._handle_menu("enable")
+    assert calls == ["toggle"]
+
+    tile.set_disabled(False)
+    assert tile.update_label.text == ""
+    entries = {entry.key: entry for entry in tile._menu_entries()}
+    assert entries["disable"].enabled is True
+    assert entries["open"].enabled is True
+    assert entries["update"].enabled is True
+    tile._handle_double_click()
+    assert calls == ["toggle", "open"]
+
+    running = _make_tile(running=True, on_toggle_disabled=lambda: None)
+    running_entries = {entry.key: entry for entry in running._menu_entries()}
+    assert running_entries["disable"].enabled is False
+
+
+def test_environment_card_shows_disabled_state(toga_app, tmp_path):
+    state = _environment_state(tmp_path)
+    state.set_clone_disabled("Chrome-phone1", True)
+    service = EnvironmentService(state_manager=state)
+    view = EnvironmentListView(environment_service=service)
+    view._environments = service.list_environments()
+    view._render()
+
+    card = view._cards["phone1"]
+    tile = card.tiles["Chrome-phone1"]
+    assert tile.disabled is True
+    assert tile.update_label.text == t("app_tile_disabled")
+    assert card.disabled_badge.text == t("disabled_count_badge", count=1)
+    assert card.open_button.enabled is True
+
+    state.set_clones_disabled(
+        ["Chrome-phone1", "ZCode-phone1", "WorkBuddy-phone1"], True
+    )
+    view._environments = service.list_environments()
+    view._render()
+    card = view._cards["phone1"]
+    assert card.disabled_badge.text == t("app_tile_disabled")
+    assert card.open_button.enabled is False
+    assert card.rebuild_button.enabled is False
+    entries = {
+        entry.key: entry
+        for entry in view._env_menu_entries(False, view._environments[0])
+    }
+    assert entries["open_all"].enabled is False
+    assert entries["update_all"].enabled is False
+    assert entries["rebuild_all"].enabled is False
+
+
+def test_environment_toggle_disabled_updates_state_and_refreshes(toga_app, tmp_path):
+    async def _test():
+        state = _environment_state(tmp_path)
+        service = EnvironmentService(state_manager=state)
+        view = EnvironmentListView(environment_service=service)
+        view._environments = service.list_environments()
+        view._render()
+        view.refresh_environments = AsyncMock()
+        record = next(
+            r for env in view._environments for r in env.records
+            if r.clone_name == "Chrome-phone1"
+        )
+
+        await view._toggle_disabled(record)
+        assert state.get("Chrome-phone1").disabled is True
+        view.refresh_environments.assert_awaited_once_with(show_loading=False)
+
+        view.refresh_environments.reset_mock()
+        view._running_clones = {"ZCode-phone1"}
+        running_record = next(
+            r for env in view._environments for r in env.records
+            if r.clone_name == "ZCode-phone1"
+        )
+        await view._toggle_disabled(running_record)
+        assert state.get("ZCode-phone1").disabled is False
+        view.refresh_environments.assert_not_awaited()
+
+    asyncio.run(_test())
+
+
+def test_disabled_apps_excluded_from_update_counts(toga_app, tmp_path):
+    state = _environment_state(tmp_path)
+    state.set_clone_disabled("Chrome-phone1", True)
+    service = EnvironmentService(state_manager=state)
+    view = EnvironmentListView(environment_service=service)
+    view._environments = service.list_environments()
+    view._update_status = {
+        "Chrome-phone1": AppUpdate("1.0", "2.0", True),
+        "ZCode-phone1": AppUpdate("1.0", "2.0", True),
+    }
+    view._render()
+
+    env = view._environments[0]
+    assert view._pending_updates(env) == 1
+    card = view._cards["phone1"]
+    assert card.update_button.enabled is True
+    assert card.tiles["Chrome-phone1"].update_label.text == t("app_tile_disabled")
+    assert card.tiles["ZCode-phone1"].update_available is True
+
+
+def test_batch_menu_disables_actions_for_disabled_selection(toga_app, tmp_path):
+    state = _environment_state(tmp_path)
+    state.set_clones_disabled(["Chrome-phone1", "ZCode-phone1"], True)
+    service = EnvironmentService(state_manager=state)
+    view = EnvironmentListView(environment_service=service)
+    view._environments = service.list_environments()
+    view._render()
+    tiles = view._cards["phone1"].tiles
+    view._select_tile(tiles["Chrome-phone1"], cocoa_events.SELECT_TOGGLE)
+    view._select_tile(tiles["ZCode-phone1"], cocoa_events.SELECT_TOGGLE)
+
+    entries = {entry.key: entry for entry in view._batch_menu_entries()}
+    assert entries["batch_open"].enabled is False
+    assert entries["batch_update"].enabled is False
+    assert entries["batch_rebuild"].enabled is False
+    assert entries["batch_delete"].enabled is True
+
+
 def test_clicking_empty_space_clears_the_selection(toga_app, tmp_path, monkeypatch):
     _FakeMarquee.instances = []
     frames = [(0.0, 100.0, 100.0, 100.0), (120.0, 100.0, 100.0, 100.0), (240.0, 100.0, 100.0, 100.0)]

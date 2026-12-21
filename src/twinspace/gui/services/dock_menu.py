@@ -58,7 +58,7 @@ def _launch_clone(clone_name: str) -> None:
         record = next(
             (item for item in records if item.clone_name == clone_name), None
         )
-        if record is None:
+        if record is None or getattr(record, "disabled", False):
             return
         clone_view = getattr(app, "clone_view", None)
         loop = getattr(app, "loop", None)
@@ -197,7 +197,11 @@ def build_dock_menu():
         if state_manager is not None:
             records = state_manager.load()
             records.sort(key=_recent_key, reverse=True)
-            recent = [r for r in records if _recent_key(r)[0]][:_MAX_DOCK_CLONES]
+            recent = [
+                r
+                for r in records
+                if _recent_key(r)[0] and not getattr(r, "disabled", False)
+            ][:_MAX_DOCK_CLONES]
             if recent:
                 _add_section_header(menu, t("tray_menu_quick_launch"))
                 for record in recent:

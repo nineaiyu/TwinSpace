@@ -42,3 +42,19 @@ class CloneService:
     async def remove_clone(self, clone_name: str, with_data: bool = False) -> bool:
         loop = asyncio.get_running_loop()
         return await loop.run_in_executor(None, self.manager.remove_clone, clone_name, with_data)
+
+    async def set_clone_disabled(
+        self, clone_name: str, disabled: bool
+    ) -> CloneRecord | None:
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(
+            None, self.state_manager.set_clone_disabled, clone_name, disabled
+        )
+
+    async def set_clones_disabled(
+        self, clone_names: list[str], disabled: bool
+    ) -> list[CloneRecord]:
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(
+            None, self.state_manager.set_clones_disabled, clone_names, disabled
+        )

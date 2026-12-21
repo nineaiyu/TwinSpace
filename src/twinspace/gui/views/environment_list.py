@@ -73,10 +73,12 @@ class _EnvironmentCard:
         "status_dot",
         "status_text",
         "update_badge",
+        "disabled_badge",
         "update_button",
         "rebuild_button",
         "backup_button",
         "close_button",
+        "open_button",
         "signature",
         "columns",
         "running",
@@ -91,10 +93,12 @@ class _EnvironmentCard:
         status_dot: toga.Label,
         status_text: toga.Label,
         update_badge: toga.Label,
+        disabled_badge: toga.Label,
         update_button: toga.Button,
         rebuild_button: toga.Button,
         backup_button: toga.Button,
         close_button: toga.Button,
+        open_button: toga.Button,
         columns: int,
         running: bool,
     ):
@@ -104,10 +108,12 @@ class _EnvironmentCard:
         self.status_dot = status_dot
         self.status_text = status_text
         self.update_badge = update_badge
+        self.disabled_badge = disabled_badge
         self.update_button = update_button
         self.rebuild_button = rebuild_button
         self.backup_button = backup_button
         self.close_button = close_button
+        self.open_button = open_button
         self.signature: tuple[Any, ...] = ()
         self.columns = columns
         self.running = running
@@ -301,7 +307,12 @@ class EnvironmentListView(toga.Box):
     def _load_environments(self) -> tuple[list[EnvironmentInfo], dict[str, AppUpdate]]:
         """Read environments plus the clone/source version comparison (worker thread)."""
         environments = self.environment_service.list_environments()
-        records = [record for env in environments for record in env.records]
+        records = [
+            record
+            for env in environments
+            for record in env.records
+            if not getattr(record, "disabled", False)
+        ]
         return environments, update_statuses(records)
 
     def _prune_selection(self) -> None:
@@ -594,22 +605,29 @@ class EnvironmentListView(toga.Box):
         """
         env_running = any(self._is_running(record.clone_name) for record in env.records)
         self._apply_status_pill(state, env_running)
-        for clone_name, tile in state.tiles.items():
-            tile.set_running(self._is_running(clone_name))
-            self._apply_tile_update(tile, clone_name)
-        # Also pick up timestamps written while this card was mounted.
+        self._apply_disabled_badge(state, env)
+        # Also pick up timestamps and disabled flags written while mounted.
         for record in env.records:
             tile = state.tiles.get(record.clone_name)
             if tile is not None:
+                tile.set_disabled(bool(getattr(record, "disabled", False)))
                 tile.set_last_opened(getattr(record, "last_opened_at", ""))
+        for clone_name, tile in state.tiles.items():
+            tile.set_running(self._is_running(clone_name))
+            self._apply_tile_update(tile, clone_name)
         if state.backup_button.enabled != (not env_running):
             state.backup_button.enabled = not env_running
         if state.close_button.enabled != env_running:
             state.close_button.enabled = env_running
-        # Meanwhile updates and rebuilds stay available: running apps are
-        # skipped one by one instead of blocking the whole action.
-        if not state.rebuild_button.enabled:
-            state.rebuild_button.enabled = True
+        has_enabled = any(
+            not getattr(record, "disabled", False) for record in env.records
+        )
+        if state.open_button.enabled != has_enabled:
+            state.open_button.enabled = has_enabled
+        # Updates and rebuilds stay available while some enabled app remains:
+        # running apps are skipped one by one instead of blocking the action.
+        if state.rebuild_button.enabled != has_enabled:
+            state.rebuild_button.enabled = has_enabled
         update_enabled = self._pending_syncs(env) > 0
         if state.update_button.enabled != update_enabled:
             state.update_button.enabled = update_enabled
@@ -618,17 +636,20 @@ class EnvironmentListView(toga.Box):
     def _apply_tile_update(self, tile: AppTile, clone_name: str) -> None:
         """Paint the version badge of one tile from the cached comparison."""
         status = self._update_status.get(clone_name)
+        disabled = bool(getattr(tile, "disabled", False))
         tile.set_update_info(
-            bool(status and status.needs_update),
+            (not disabled) and bool(status and status.needs_update),
             status.current if status else "",
             status.latest if status else "",
-            bool(status and status.needs_downgrade),
+            (not disabled) and bool(status and status.needs_downgrade),
         )
 
     def _pending_updates(self, env: EnvironmentInfo) -> int:
         """How many apps of this environment lag behind their source app."""
         pending = 0
         for record in env.records:
+            if getattr(record, "disabled", False):
+                continue
             status = self._update_status.get(record.clone_name)
             if status is not None and status.needs_update:
                 pending += 1
@@ -638,6 +659,8 @@ class EnvironmentListView(toga.Box):
         """How many apps are newer than a source app that was rolled back."""
         rolled_back = 0
         for record in env.records:
+            if getattr(record, "disabled", False):
+                continue
             status = self._update_status.get(record.clone_name)
             if status is not None and status.needs_downgrade:
                 rolled_back += 1
@@ -670,6 +693,25 @@ class EnvironmentListView(toga.Box):
         if state.update_badge.text != text:
             state.update_badge.text = text
         state.update_badge.style.color = color
+
+    @staticmethod
+    def _disabled_badge_text(env: EnvironmentInfo) -> str:
+        """Header chip for frozen apps: a count, or the full disabled label."""
+        count = sum(
+            1 for record in env.records if getattr(record, "disabled", False)
+        )
+        if not count:
+            return ""
+        if count == len(env.records):
+            return t("app_tile_disabled")
+        return t("disabled_count_badge", count=count)
+
+    def _apply_disabled_badge(
+        self, state: _EnvironmentCard, env: EnvironmentInfo
+    ) -> None:
+        text = self._disabled_badge_text(env)
+        if state.disabled_badge.text != text:
+            state.disabled_badge.text = text
 
     @staticmethod
     def _apply_status_pill(state: _EnvironmentCard, running: bool) -> None:
@@ -710,7 +752,10 @@ class EnvironmentListView(toga.Box):
             return
         expires_at = time.monotonic() + _OPTIMISTIC_TTL
         for record in env.records:
-            if self.environment_service.app_key_for_bundle_id(record.bundle_id) == app_key:
+            if (
+                not getattr(record, "disabled", False)
+                and self.environment_service.app_key_for_bundle_id(record.bundle_id) == app_key
+            ):
                 self._optimistic[record.clone_name] = (running, expires_at)
         self._update_card(state, env)
 
@@ -722,6 +767,8 @@ class EnvironmentListView(toga.Box):
             return
         expires_at = time.monotonic() + _OPTIMISTIC_TTL
         for record in env.records:
+            if getattr(record, "disabled", False):
+                continue
             self._optimistic[record.clone_name] = (running, expires_at)
         self._update_card(state, env)
 
@@ -839,6 +886,16 @@ class EnvironmentListView(toga.Box):
             ),
         )
         header.add(update_badge)
+        disabled_badge = toga.Label(
+            self._disabled_badge_text(env),
+            style=Pack(
+                font_size=11.5,
+                font_weight="bold",
+                color=Theme.TEXT_SECONDARY,
+                margin_left=8,
+            ),
+        )
+        header.add(disabled_badge)
         header.add(toga.Box(style=Pack(flex=1)))
         header.add(
             toga.Button(
@@ -888,9 +945,13 @@ class EnvironmentListView(toga.Box):
             )
         )
         actions = toga.Box(style=Pack(direction=ROW, align_items=CENTER))
+        has_enabled = any(
+            not getattr(record, "disabled", False) for record in env.records
+        )
         btn_open = toga.Button(
             t("environment_btn_open_all"),
             on_press=lambda widget, name=env.name: self._schedule(self._open_all(name)),
+            enabled=has_enabled,
             style=Pack(height=28, font_size=12.5, font_weight="bold", margin_right=8),
         )
         btn_close = toga.Button(
@@ -908,6 +969,7 @@ class EnvironmentListView(toga.Box):
         btn_rebuild = toga.Button(
             t("environment_btn_rebuild_all"),
             on_press=lambda widget, name=env.name: self._schedule(self._rebuild_all(name)),
+            enabled=has_enabled,
             style=Pack(height=28, font_size=12.5, margin_right=8),
         )
         btn_backup = toga.Button(
@@ -954,10 +1016,12 @@ class EnvironmentListView(toga.Box):
             status_dot=status_dot,
             status_text=status_text,
             update_badge=update_badge,
+            disabled_badge=disabled_badge,
             update_button=btn_update,
             rebuild_button=btn_rebuild,
             backup_button=btn_backup,
             close_button=btn_close,
+            open_button=btn_open,
             columns=columns,
             running=env_running,
         )
@@ -1023,6 +1087,10 @@ class EnvironmentListView(toga.Box):
             current_version=status.current if status else "",
             latest_version=status.latest if status else "",
             downgrade_available=bool(status and status.needs_downgrade),
+            disabled=bool(getattr(record, "disabled", False)),
+            on_toggle_disabled=lambda record=record: self._schedule(
+                self._toggle_disabled(record)
+            ),
             on_open=lambda: self._schedule(self._toggle_app(env.name, key, False)),
             on_close=lambda: self._schedule(self._toggle_app(env.name, key, True)),
             on_edit=lambda: self._edit_app(record),
@@ -1145,7 +1213,7 @@ class EnvironmentListView(toga.Box):
         if env is not None:
             self._menu_env = env
             running = any(self._is_running(r.clone_name) for r in env.records)
-            return self._env_menu_entries(running)
+            return self._env_menu_entries(running, env)
         self._menu_env = None
         return (
             cocoa_events.MenuEntry("select_all", t("selection_select_all")),
@@ -1178,7 +1246,12 @@ class EnvironmentListView(toga.Box):
 
     async def refresh_update_status(self) -> None:
         """Recompute and repaint the "newer source version" badges."""
-        records = [record for env in self._environments for record in env.records]
+        records = [
+            record
+            for env in self._environments
+            for record in env.records
+            if not getattr(record, "disabled", False)
+        ]
         if not records:
             return
         loop = asyncio.get_running_loop()
@@ -1209,18 +1282,23 @@ class EnvironmentListView(toga.Box):
         """Context-menu items offered by a tile that belongs to a multi-selection."""
         selected = self._selected_records()
         count = len(selected)
-        running = sum(1 for record in selected if self._is_running(record.clone_name))
-        pending = sum(
-            1
+        openable = [
+            record
             for record in selected
-            if not self._is_running(record.clone_name)
-            and self._needs_sync(record.clone_name)
-        )
+            if not getattr(record, "disabled", False)
+            and not self._is_running(record.clone_name)
+        ]
+        running = sum(1 for record in selected if self._is_running(record.clone_name))
+        updatable = [
+            record
+            for record in openable
+            if self._needs_sync(record.clone_name)
+        ]
         return (
             cocoa_events.MenuEntry(
                 "batch_open",
                 t("environment_menu_batch_open", count=count),
-                enabled=count - running > 0,
+                enabled=len(openable) > 0,
             ),
             cocoa_events.MenuEntry(
                 "batch_close",
@@ -1230,13 +1308,13 @@ class EnvironmentListView(toga.Box):
             cocoa_events.MenuEntry(
                 "batch_update",
                 t("environment_menu_batch_update", count=count),
-                enabled=pending > 0,
+                enabled=len(updatable) > 0,
                 separator=True,
             ),
             cocoa_events.MenuEntry(
                 "batch_rebuild",
                 t("environment_menu_batch_rebuild", count=count),
-                enabled=count - running > 0,
+                enabled=len(openable) > 0,
             ),
             cocoa_events.MenuEntry(
                 "batch_delete",
@@ -1442,16 +1520,32 @@ class EnvironmentListView(toga.Box):
                 return tile
         return None
 
-    def _env_menu_entries(self, running: bool) -> tuple[cocoa_events.MenuEntry, ...]:
+    def _env_menu_entries(
+        self, running: bool, env: EnvironmentInfo | None = None
+    ) -> tuple[cocoa_events.MenuEntry, ...]:
+        has_enabled = True
+        if env is not None:
+            has_enabled = any(
+                not getattr(record, "disabled", False) for record in env.records
+            )
         return (
-            cocoa_events.MenuEntry("open_all", t("environment_btn_open_all")),
-            cocoa_events.MenuEntry("switch_to", t("environment_btn_switch")),
+            cocoa_events.MenuEntry(
+                "open_all", t("environment_btn_open_all"), enabled=has_enabled
+            ),
+            cocoa_events.MenuEntry(
+                "switch_to", t("environment_btn_switch"), enabled=has_enabled
+            ),
             cocoa_events.MenuEntry(
                 "update_all",
                 t("environment_btn_update_all"),
+                enabled=has_enabled,
                 separator=True,
             ),
-            cocoa_events.MenuEntry("rebuild_all", t("environment_btn_rebuild_all")),
+            cocoa_events.MenuEntry(
+                "rebuild_all",
+                t("environment_btn_rebuild_all"),
+                enabled=has_enabled,
+            ),
             cocoa_events.MenuEntry(
                 "backup", t("environment_btn_backup"), enabled=not running
             ),
@@ -1482,7 +1576,7 @@ class EnvironmentListView(toga.Box):
         self._drag_moved = False
         cocoa_events.popup_menu(
             widget,
-            self._env_menu_entries(running),
+            self._env_menu_entries(running, env),
             lambda key: self._handle_env_menu(env, key),
         )
 
@@ -1568,6 +1662,18 @@ class EnvironmentListView(toga.Box):
                 logger.debug("Clone list refresh after environment change failed", exc_info=True)
 
     async def _open_all(self, name: str) -> None:
+        env = next((item for item in self._environments if item.name == name), None)
+        eligible = (
+            [
+                record
+                for record in env.records
+                if not getattr(record, "disabled", False)
+            ]
+            if env is not None
+            else []
+        )
+        if env is not None and not eligible:
+            return
         loop = asyncio.get_running_loop()
         try:
             interval = float(get_config_value("launch_interval", 2.0) or 0)
@@ -1586,8 +1692,7 @@ class EnvironmentListView(toga.Box):
             return
         # Repaint the dots straight away; no full page rebuild is involved.
         self._mark_environment_running(name, True)
-        env = next((item for item in self._environments if item.name == name), None)
-        await self._record_opened([record.clone_name for record in env.records] if env else [])
+        await self._record_opened([record.clone_name for record in eligible])
         self._schedule(self._verify_running_later())
 
     async def _switch_to(self, name: str) -> None:
@@ -1628,7 +1733,13 @@ class EnvironmentListView(toga.Box):
             )
         self._mark_environment_running(name, True)
         if env:
-            await self._record_opened([r.clone_name for r in env.records])
+            await self._record_opened(
+                [
+                    r.clone_name
+                    for r in env.records
+                    if not getattr(r, "disabled", False)
+                ]
+            )
         # Refresh also stops the spinner and repaints the cards in place.
         await self.refresh_environments(show_loading=False)
         self._schedule(self._verify_running_later())
@@ -1697,7 +1808,40 @@ class EnvironmentListView(toga.Box):
         self._mark_environment_running(name, False)
         self._schedule(self._verify_running_later())
 
+    async def _toggle_disabled(self, record: CloneRecord) -> None:
+        """Freeze or unfreeze one app from the tile context menu."""
+        if not getattr(record, "disabled", False) and self._is_running(record.clone_name):
+            return
+        target = not bool(getattr(record, "disabled", False))
+        try:
+            await self.environment_service.clone_service.set_clone_disabled(
+                record.clone_name, target
+            )
+        except Exception as exc:
+            logger.warning(
+                "Could not change disabled state for %s: %s", record.clone_name, exc
+            )
+            if self.app_instance:
+                await self.app_instance.main_window.error_dialog(
+                    t("environment_error_title"), str(exc)
+                )
+            return
+        await self.refresh_environments(show_loading=False)
+
     async def _toggle_app(self, name: str, app_key: str, running: bool) -> None:
+        env = next((item for item in self._environments if item.name == name), None)
+        if not running and env is not None:
+            record = next(
+                (
+                    item
+                    for item in env.records
+                    if self.environment_service.app_key_for_bundle_id(item.bundle_id)
+                    == app_key
+                ),
+                None,
+            )
+            if record is not None and getattr(record, "disabled", False):
+                return
         loop = asyncio.get_running_loop()
         try:
             if running:
@@ -1731,6 +1875,8 @@ class EnvironmentListView(toga.Box):
 
     def _edit_app(self, record: CloneRecord) -> None:
         """Open the clone editor for one app inside an environment."""
+        if getattr(record, "disabled", False):
+            return
         window: CloneEditWindow
 
         async def _save_cb(updated_record: CloneRecord) -> None:
@@ -1776,6 +1922,18 @@ class EnvironmentListView(toga.Box):
     @_exclusive("update")
     async def _update_app(self, env_name: str, app_key: str, clone_name: str) -> None:
         """Rebuild a single app of an environment from its current source app."""
+        env = next((item for item in self._environments if item.name == env_name), None)
+        record = next(
+            (item for item in (env.records if env else []) if item.clone_name == clone_name),
+            None,
+        )
+        if record is not None and getattr(record, "disabled", False):
+            if self.app_instance:
+                await self.app_instance.main_window.info_dialog(
+                    t("app_disabled_dialog_title"),
+                    t("app_disabled_dialog_msg", app=clone_name),
+                )
+            return
         if self._is_running(clone_name):
             if self.app_instance:
                 await self.app_instance.main_window.info_dialog(
@@ -1849,7 +2007,8 @@ class EnvironmentListView(toga.Box):
         targets = [
             record
             for record in self._selected_records()
-            if not self._is_running(record.clone_name)
+            if not getattr(record, "disabled", False)
+            and not self._is_running(record.clone_name)
         ]
         groups = self._group_by_environment(targets)
         if not groups:
@@ -1909,7 +2068,10 @@ class EnvironmentListView(toga.Box):
         """Rebuild the selected apps, skipping the ones already matching the source."""
         selected = self._selected_records()
         outdated = [
-            record for record in selected if self._needs_sync(record.clone_name)
+            record
+            for record in selected
+            if not getattr(record, "disabled", False)
+            and self._needs_sync(record.clone_name)
         ]
         targets = [
             record for record in outdated if not self._is_running(record.clone_name)
@@ -1982,13 +2144,18 @@ class EnvironmentListView(toga.Box):
     async def _batch_rebuild_selected(self) -> None:
         """Rebuild the selected apps from their source apps, skipping running ones."""
         selected = self._selected_records()
+        eligible = [
+            record for record in selected if not getattr(record, "disabled", False)
+        ]
         targets = [
-            record for record in selected if not self._is_running(record.clone_name)
+            record for record in eligible if not self._is_running(record.clone_name)
         ]
         skipped = [
-            record for record in selected if self._is_running(record.clone_name)
+            record for record in eligible if self._is_running(record.clone_name)
         ]
         if not targets:
+            if not eligible:
+                return
             if self.app_instance:
                 await self.app_instance.main_window.info_dialog(
                     t("environment_done_title"),
@@ -2145,7 +2312,10 @@ class EnvironmentListView(toga.Box):
         if env is None:
             return
         outdated = [
-            record for record in env.records if self._needs_sync(record.clone_name)
+            record
+            for record in env.records
+            if not getattr(record, "disabled", False)
+            and self._needs_sync(record.clone_name)
         ]
         targets = [
             record
@@ -2213,13 +2383,18 @@ class EnvironmentListView(toga.Box):
         env = next((item for item in self._environments if item.name == name), None)
         if env is None:
             return
-        targets = [
+        eligible = [
             record
             for record in env.records
+            if not getattr(record, "disabled", False)
+        ]
+        targets = [
+            record
+            for record in eligible
             if not self._is_running(record.clone_name)
         ]
         skipped = [
-            record for record in env.records if self._is_running(record.clone_name)
+            record for record in eligible if self._is_running(record.clone_name)
         ]
         if not targets:
             await self.app_instance.main_window.info_dialog(

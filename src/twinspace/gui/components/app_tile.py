@@ -85,6 +85,8 @@ class AppTile(toga.Box):
         current_version: str = "",
         latest_version: str = "",
         downgrade_available: bool = False,
+        disabled: bool = False,
+        on_toggle_disabled: Optional[Callable[[], None]] = None,
         on_open: Optional[Callable[[], None]] = None,
         on_close: Optional[Callable[[], None]] = None,
         on_edit: Optional[Callable[[], None]] = None,
@@ -108,6 +110,7 @@ class AppTile(toga.Box):
         self.clone_name = clone_name
         self.running = running
         self.updating = False
+        self.disabled = bool(disabled)
         self.tooltip = tooltip or clone_name
         self.selected = False
         self._painted_status: tuple[str, str] | None = None
@@ -116,7 +119,9 @@ class AppTile(toga.Box):
         self.current_version = current_version
         self.latest_version = latest_version
         self._base_tooltip = self.tooltip
+        self._update_note = ""
         self._on_select = on_select
+        self._on_toggle_disabled = on_toggle_disabled
         self._select_with_intent = _accepts_selection_intent(on_select)
         self._on_batch_action = on_batch_action
         self._batch_entries: tuple[cocoa_events.MenuEntry, ...] | None = None
@@ -153,7 +158,7 @@ class AppTile(toga.Box):
             style=Pack(
                 font_size=12.0,
                 font_weight="bold",
-                color=Theme.TEXT_PRIMARY,
+                color=Theme.TEXT_TERTIARY if self.disabled else Theme.TEXT_PRIMARY,
                 text_align=CENTER,
                 width=PILL_WIDTH - 4,
                 margin_top=PILL_GAP,
@@ -217,6 +222,8 @@ class AppTile(toga.Box):
         )
         self.add(self.status_label)
         self._paint_status()
+        self._apply_disabled_visuals()
+        self._refresh_tooltip()
 
         cocoa_events.attach_tile_interactions(
             self,
@@ -302,7 +309,10 @@ class AppTile(toga.Box):
         self.current_version = current_version or self.current_version
         self.latest_version = latest_version or self.latest_version
         label = getattr(self, "update_label", None)
-        if available:
+        if self.disabled:
+            text = t("app_tile_disabled")
+            color = Theme.TEXT_SECONDARY
+        elif available:
             text = t("env_app_update_badge", version=self.latest_version)
             color = Theme.BTN_WARNING
         elif downgraded:
@@ -315,13 +325,13 @@ class AppTile(toga.Box):
             if label.text != text:
                 label.text = text
             label.style.color = color
-        if available:
+        if available and not self.disabled:
             note = t(
                 "env_app_update_tooltip",
                 version=self.latest_version,
                 current=self.current_version or "-",
             )
-        elif downgraded:
+        elif downgraded and not self.disabled:
             note = t(
                 "env_app_downgrade_tooltip",
                 version=self.latest_version,
@@ -329,13 +339,68 @@ class AppTile(toga.Box):
             )
         else:
             note = ""
-        self.tooltip = (
-            f"{self._base_tooltip}\n{note}" if note and self._base_tooltip else (
-                note or self._base_tooltip
-            )
+        if note != self._update_note:
+            self._update_note = note
+            self._refresh_tooltip()
+        elif changed:
+            self._refresh_tooltip()
+
+    def set_disabled(self, disabled: bool) -> None:
+        """Repaint the tile as disabled/enabled without rebuilding it."""
+        disabled = bool(disabled)
+        if disabled == self.disabled:
+            return
+        self.disabled = disabled
+        self._apply_disabled_visuals()
+        if getattr(self, "update_label", None) is not None:
+            self._paint_badge()
+        self._refresh_tooltip()
+        cocoa_events.update_tile_menu(
+            self, self._menu_entries(), self._handle_menu
         )
-        if changed:
-            cocoa_events.set_tooltip(self, self.tooltip)
+
+    def _paint_badge(self) -> None:
+        """Paint the badge row: disabled wins over version badges."""
+        label = getattr(self, "update_label", None)
+        if label is None:
+            return
+        if self.disabled:
+            text, color = t("app_tile_disabled"), Theme.TEXT_SECONDARY
+        elif self.update_available:
+            text = t("env_app_update_badge", version=self.latest_version)
+            color = Theme.BTN_WARNING
+        elif self.downgrade_available:
+            text = t("env_app_downgrade_badge", version=self.latest_version)
+            color = Theme.BADGE_HARD_TEXT
+        else:
+            text, color = "", Theme.BTN_WARNING
+        if label.text != text:
+            label.text = text
+        label.style.color = color
+
+    def _apply_disabled_visuals(self) -> None:
+        """Grey out the icon and caption so a disabled tile reads at a glance."""
+        self.name_label.style.color = (
+            Theme.TEXT_TERTIARY if self.disabled else Theme.TEXT_PRIMARY
+        )
+        cocoa_events.set_widget_opacity(
+            self.icon_view, 0.4 if self.disabled else 1.0
+        )
+
+    def _refresh_tooltip(self) -> None:
+        """Compose base hint, disabled note and update note into the tooltip."""
+        parts: list[str] = []
+        if self._base_tooltip:
+            parts.append(self._base_tooltip)
+        if self.disabled:
+            parts.append(t("app_disabled_tooltip"))
+        elif self._update_note:
+            parts.append(self._update_note)
+        tooltip = "\n".join(parts)
+        if tooltip == self.tooltip:
+            return
+        self.tooltip = tooltip
+        cocoa_events.set_tooltip(self, tooltip)
 
     def set_selected(self, selected: bool) -> None:
         """Draw (or clear) the Finder-style selection pill behind the icon."""
@@ -401,9 +466,12 @@ class AppTile(toga.Box):
 
     def _handle_double_click(self) -> None:
         logger.info(
-            "Tile double-click: clone=%s running=%s", self.clone_name, self.running
+            "Tile double-click: clone=%s running=%s disabled=%s",
+            self.clone_name,
+            self.running,
+            self.disabled,
         )
-        if self.running:
+        if self.running or self.disabled:
             return
         callback = self._callbacks.get("open")
         if callback is not None:
@@ -427,20 +495,44 @@ class AppTile(toga.Box):
             return self._batch_entries
         entries = [
             cocoa_events.MenuEntry(
-                "open", t("environment_app_open"), enabled=not self.running
+                "open",
+                t("environment_app_open"),
+                enabled=not self.running and not self.disabled,
             ),
             cocoa_events.MenuEntry(
                 "close", t("environment_app_close"), enabled=self.running
             ),
-            cocoa_events.MenuEntry(
-                "update",
-                t("env_app_menu_update"),
-                enabled=not self.running,
-                separator=True,
-            ),
-            cocoa_events.MenuEntry("edit", t("env_app_menu_edit")),
-            cocoa_events.MenuEntry("reveal", t("env_app_menu_reveal")),
         ]
+        if self._on_toggle_disabled is not None:
+            if self.disabled:
+                entries.append(
+                    cocoa_events.MenuEntry(
+                        "enable", t("env_app_menu_enable"), separator=True
+                    )
+                )
+            else:
+                entries.append(
+                    cocoa_events.MenuEntry(
+                        "disable",
+                        t("env_app_menu_disable"),
+                        enabled=not self.running,
+                        separator=True,
+                    )
+                )
+        entries.extend(
+            [
+                cocoa_events.MenuEntry(
+                    "update",
+                    t("env_app_menu_update"),
+                    enabled=not self.running and not self.disabled,
+                    separator=self._on_toggle_disabled is None,
+                ),
+                cocoa_events.MenuEntry(
+                    "edit", t("env_app_menu_edit"), enabled=not self.disabled
+                ),
+                cocoa_events.MenuEntry("reveal", t("env_app_menu_reveal")),
+            ]
+        )
         # Only pages that can show a detail window offer the entry.
         if self._callbacks.get("detail") is not None:
             entries.append(cocoa_events.MenuEntry("detail", t("btn_detail_short")))
@@ -463,9 +555,19 @@ class AppTile(toga.Box):
             if self._on_batch_action is not None:
                 self._on_batch_action(key)
             return
-        if key == "open" and self.running:
+        if key == "open" and (self.running or self.disabled):
             return
         if key == "close" and not self.running:
+            return
+        if key in ("update", "edit") and self.disabled:
+            return
+        if key == "disable" and self.running:
+            return
+        if key == "enable" and not self.disabled:
+            return
+        if key in ("disable", "enable"):
+            if self._on_toggle_disabled is not None:
+                self._on_toggle_disabled()
             return
         callback = self._callbacks.get(key)
         if callback is not None:

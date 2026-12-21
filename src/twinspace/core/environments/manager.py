@@ -70,6 +70,20 @@ class BlockingCloneBackend:
     async def remove_clone(self, clone_name: str, with_data: bool = False) -> bool:
         return await asyncio.to_thread(self.manager.remove_clone, clone_name, with_data)
 
+    async def set_clone_disabled(
+        self, clone_name: str, disabled: bool
+    ) -> CloneRecord | None:
+        return await asyncio.to_thread(
+            self.state_manager.set_clone_disabled, clone_name, disabled
+        )
+
+    async def set_clones_disabled(
+        self, clone_names: list[str], disabled: bool
+    ) -> list[CloneRecord]:
+        return await asyncio.to_thread(
+            self.state_manager.set_clones_disabled, clone_names, disabled
+        )
+
 
 class EnvironmentManager:
     """Create, inspect, update and remove named multi-app environments."""
@@ -464,13 +478,23 @@ class EnvironmentManager:
         if not records:
             raise ValueError(f"Environment {name!r} not found.")
         selected_keys = set(app_keys) if app_keys is not None else None
-        targets = [
+        selected = [
             record
             for record in records
             if selected_keys is None
             or app_key_for_bundle_id(record.bundle_id) in selected_keys
         ]
+        targets = [
+            record for record in selected if not getattr(record, "disabled", False)
+        ]
+        disabled_selected = (
+            [record for record in selected if getattr(record, "disabled", False)]
+            if selected_keys is not None
+            else []
+        )
         if not targets:
+            if disabled_selected:
+                return [f"{record.clone_name}: disabled" for record in disabled_selected]
             raise ValueError("No matching apps in this environment.")
         if await loop.run_in_executor(None, running_clone_names, targets):
             raise RuntimeError(f"Please quit all apps in {name!r} before updating.")
@@ -479,7 +503,9 @@ class EnvironmentManager:
         targets.sort(
             key=lambda record: order.get(app_key_for_bundle_id(record.bundle_id), len(order))
         )
-        errors: list[str] = []
+        errors: list[str] = [
+            f"{record.clone_name}: disabled" for record in disabled_selected
+        ]
         total = len(targets)
         for index, record in enumerate(targets, start=1):
             app = app_for_key(app_key_for_bundle_id(record.bundle_id))
@@ -642,6 +668,10 @@ class EnvironmentManager:
         for record in records:
             key = app_key_for_bundle_id(record.bundle_id)
             if selected is not None and key not in selected:
+                continue
+            if getattr(record, "disabled", False):
+                if selected is not None:
+                    errors.append(f"{record.clone_name}: disabled")
                 continue
             path = Path(record.dest_path)
             if not path.exists():

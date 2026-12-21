@@ -1171,3 +1171,35 @@ def test_update_clone_refreshes_each_clone_right_after_its_rebuild():
         assert view.clone_service.update_clone.await_count == 2
 
     asyncio.run(_test())
+
+
+def test_clone_list_refuses_disabled_launch_and_update(toga_app):
+    view = CloneListView()
+    view.app_instance = MagicMock()
+    view.app_instance.main_window.info_dialog = AsyncMock()
+    record = CloneRecord(
+        clone_name="App1",
+        source_app="A1",
+        source_path="/p1",
+        bundle_id="b1",
+        strategy="hard_clone",
+        dest_path="/d1.app",
+        data_dir="/data1",
+        created_at="2026-08-20T10:00:00",
+        disabled=True,
+    )
+
+    with patch("subprocess.Popen") as popen:
+        asyncio.run(view.on_launch_clone(record))
+    popen.assert_not_called()
+    view.app_instance.main_window.info_dialog.assert_awaited_once()
+
+    with patch.object(view.clone_service, "update_clone", new_callable=AsyncMock) as update:
+        asyncio.run(view.on_update_clone(record))
+    update.assert_not_awaited()
+
+    with patch(
+        "twinspace.gui.views.clone_list.CloneEditWindow"
+    ) as edit_window:
+        asyncio.run(view.on_edit_clone(record))
+    edit_window.assert_not_called()

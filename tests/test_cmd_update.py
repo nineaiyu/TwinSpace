@@ -324,3 +324,16 @@ def test_update_help():
     result = runner.invoke(cli, ["update", "--help"])
     assert result.exit_code == 0
     assert "CLONE_NAME" in result.output
+
+
+def test_update_refuses_disabled_clone(mock_record_user_dir: CloneRecord):
+    mock_record_user_dir.disabled = True
+    runner = CliRunner()
+    with patch(
+        "twinspace.core.cloning.manager.StateManager.get",
+        return_value=mock_record_user_dir,
+    ):
+        result = runner.invoke(cli, ["update", "WeChat2"])
+    assert result.exit_code == 1
+    assert "disabled" in result.output.lower()
+    assert "Enable it before updating" in result.output

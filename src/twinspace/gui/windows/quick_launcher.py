@@ -134,6 +134,8 @@ class QuickLauncherWindow(toga.Window):
         query = self.input_search.value.strip().lower()
         scored = []
         for record in self._records:
+            if getattr(record, "disabled", False):
+                continue
             score = _match_score(record.clone_name.lower(), query)
             if score is None:
                 continue
@@ -254,6 +256,8 @@ class QuickLauncherWindow(toga.Window):
         if not 0 <= self._selected_row < len(self._filtered):
             return
         record = self._filtered[self._selected_row]
+        if getattr(record, "disabled", False):
+            return
         try:
             asyncio.get_running_loop().create_task(self._launch(record))
         except RuntimeError:
@@ -264,6 +268,9 @@ class QuickLauncherWindow(toga.Window):
 
     async def _launch(self, record: CloneRecord) -> None:
         """Launch through the clone page flow, then close the palette."""
+        if getattr(record, "disabled", False):
+            self.close()
+            return
         try:
             clone_view = getattr(self.app_ref, "clone_view", None)
             if clone_view is not None:

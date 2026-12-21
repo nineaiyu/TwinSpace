@@ -106,3 +106,32 @@ def test_clone_card_set_update_info_repaints_in_place():
     assert card.version_label.text == ""
     assert card.version_label.style.visibility == HIDDEN
 
+
+def test_clone_card_shows_disabled_state_and_blocks_actions():
+    record = _record()
+    record.disabled = True
+    launch_calls: list[str] = []
+    update_calls: list[str] = []
+    card = CloneCard(
+        record=record,
+        on_launch=lambda r: launch_calls.append(r.clone_name),
+        on_update=lambda r: update_calls.append(r.clone_name),
+    )
+
+    assert card.label_disabled.text == t("app_tile_disabled")
+    assert card.btn_launch.enabled is False
+    assert card.btn_update.enabled is False
+    assert card.btn_edit.enabled is False
+
+    entries = {entry.key: entry for entry in card._menu_entries()}
+    assert entries["launch"].enabled is False
+    assert entries["update"].enabled is False
+    assert entries["edit"].enabled is False
+    assert entries["delete"].enabled is True
+
+    card._handle_double_click()
+    card._on_menu_action("launch")
+    card._on_menu_action("update")
+    assert launch_calls == []
+    assert update_calls == []
+

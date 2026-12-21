@@ -123,27 +123,38 @@ class SourceAppCard(toga.Box):
         self._update_enabled: bool | None = None
         self._menu_signature: tuple | None = None
         self._painted_updates: dict[str, tuple] = {}
+        self._all_disabled = False
 
         inner = toga.Box(style=Pack(direction=COLUMN, margin=(16, 18, 14, 18)))
 
         header = toga.Box(style=Pack(direction=ROW, align_items=CENTER))
-        header.add(self._build_source_icon())
-        header.add(
-            toga.Label(
-                group.source_app,
-                style=Pack(
-                    font_size=17,
-                    font_weight="bold",
-                    color=Theme.TEXT_PRIMARY,
-                    margin_right=10,
-                ),
-            )
+        self._source_icon_view = self._build_source_icon()
+        header.add(self._source_icon_view)
+        self.label_title = toga.Label(
+            group.source_app,
+            style=Pack(
+                font_size=17,
+                font_weight="bold",
+                color=Theme.TEXT_PRIMARY,
+                margin_right=10,
+            ),
         )
+        header.add(self.label_title)
         self.update_badge = toga.Label(
             "",
             style=Pack(font_size=11.5, font_weight="bold", color=Theme.BTN_WARNING),
         )
         header.add(self.update_badge)
+        self.disabled_badge = toga.Label(
+            "",
+            style=Pack(
+                font_size=11.5,
+                font_weight="bold",
+                color=Theme.TEXT_SECONDARY,
+                margin_left=8,
+            ),
+        )
+        header.add(self.disabled_badge)
         header.add(toga.Box(style=Pack(flex=1)))
         header.add(self._build_status_pill())
         self.btn_menu = toga.Button(
@@ -332,6 +343,10 @@ class SourceAppCard(toga.Box):
             current_version=status.current if status else "",
             latest_version=status.latest if status else "",
             downgrade_available=bool(status and status.needs_downgrade),
+            disabled=bool(getattr(record, "disabled", False)),
+            on_toggle_disabled=lambda clone=name: self._view.dispatch_chip_action(
+                "toggle_disabled", clone
+            ),
             on_open=lambda clone=name: self._view.dispatch_chip_action("launch", clone),
             on_close=lambda clone=name: self._view.dispatch_chip_action("close", clone),
             on_edit=lambda clone=name: self._view.dispatch_chip_action("edit", clone),
@@ -371,13 +386,27 @@ class SourceAppCard(toga.Box):
             self.btn_update.enabled = enabled
 
     def _menu_entries(self) -> tuple[MenuEntry, ...]:
-        total = len(self.group.records)
+        records = self.group.records
+        running_names = self._view.running_clones
         running = max(0, self._running_count)
+        openable = sum(
+            1
+            for record in records
+            if not getattr(record, "disabled", False)
+            and record.clone_name not in running_names
+        )
+        has_enabled = any(not getattr(record, "disabled", False) for record in records)
+        has_disabled = any(getattr(record, "disabled", False) for record in records)
+        running_enabled = any(
+            not getattr(record, "disabled", False)
+            and record.clone_name in running_names
+            for record in records
+        )
         return (
             MenuEntry(
                 "open_all",
                 t("environment_btn_open_all"),
-                enabled=running < total,
+                enabled=openable > 0,
             ),
             MenuEntry(
                 "close_all",
@@ -394,6 +423,17 @@ class SourceAppCard(toga.Box):
                 ),
                 separator=True,
             ),
+            MenuEntry(
+                "disable_all",
+                t("sources_menu_disable_all"),
+                enabled=has_enabled and not running_enabled,
+                separator=True,
+            ),
+            MenuEntry(
+                "enable_all",
+                t("sources_menu_enable_all"),
+                enabled=has_disabled,
+            ),
             MenuEntry("reveal", t("sources_menu_reveal_source"), separator=True),
         )
 
@@ -404,6 +444,20 @@ class SourceAppCard(toga.Box):
             self._syncs(),
             self._source_missing,
             self._updating_active,
+            bool(
+                any(
+                    not getattr(record, "disabled", False)
+                    and record.clone_name in self._view.running_clones
+                    for record in self.group.records
+                )
+            ),
+            tuple(
+                sorted(
+                    record.clone_name
+                    for record in self.group.records
+                    if getattr(record, "disabled", False)
+                )
+            ),
         )
         if signature == self._menu_signature and not force:
             return
@@ -424,7 +478,11 @@ class SourceAppCard(toga.Box):
         count = sum(1 for record in self.group.records if record.clone_name in running)
         if count != self._running_count:
             self._running_count = count
-            open_enabled = count < len(self.group.records)
+            open_enabled = any(
+                not getattr(record, "disabled", False)
+                and record.clone_name not in running
+                for record in self.group.records
+            )
             if self.btn_open.enabled != open_enabled:
                 self.btn_open.enabled = open_enabled
             close_enabled = count > 0
@@ -434,6 +492,46 @@ class SourceAppCard(toga.Box):
         self._paint_status()
         for name, tile in self.tiles.items():
             tile.set_running(name in running)
+
+    def patch_disabled(self) -> None:
+        """Repaint every tile and the card header from the records' flags."""
+        records = self.group.records
+        disabled_names = {
+            record.clone_name
+            for record in records
+            if getattr(record, "disabled", False)
+        }
+        for record in records:
+            tile = self.tiles.get(record.clone_name)
+            if tile is not None:
+                tile.set_disabled(record.clone_name in disabled_names)
+        count = len(disabled_names)
+        all_disabled = bool(records) and count == len(records)
+        if all_disabled != self._all_disabled:
+            self._all_disabled = all_disabled
+            self.label_title.style.color = (
+                Theme.TEXT_TERTIARY if all_disabled else Theme.TEXT_PRIMARY
+            )
+            cocoa_events.set_widget_opacity(
+                self._source_icon_view, 0.4 if all_disabled else 1.0
+            )
+        badge_text = (
+            t("disabled_count_badge", count=count)
+            if 0 < count < len(records)
+            else ""
+        )
+        if self.disabled_badge.text != badge_text:
+            self.disabled_badge.text = badge_text
+        open_enabled = any(
+            not getattr(record, "disabled", False)
+            and record.clone_name not in self._view.running_clones
+            for record in records
+        )
+        if self.btn_open.enabled != open_enabled:
+            self.btn_open.enabled = open_enabled
+        self._paint_status()
+        self._refresh_update_enabled()
+        self._sync_menu()
 
     def set_progress(self, text: str | None) -> None:
         """Show an update progress line in the status pill.
@@ -453,9 +551,16 @@ class SourceAppCard(toga.Box):
 
     def _paint_status(self) -> None:
         """Paint the status pill, letting update progress win over running state."""
+        records = self.group.records
+        all_disabled = bool(records) and all(
+            getattr(record, "disabled", False) for record in records
+        )
         if self._progress_text:
             text = self._progress_text
             color = Theme.BTN_WARNING
+        elif all_disabled:
+            text = t("app_tile_disabled")
+            color = Theme.TEXT_TERTIARY
         elif self._running_count > 0:
             text = t("sources_running_pill", count=self._running_count)
             color = Theme.BTN_SUCCESS
@@ -523,11 +628,12 @@ class SourceAppCard(toga.Box):
             if tile is None:
                 continue
             status = self._view.status_for(record.clone_name)
+            disabled = bool(getattr(record, "disabled", False))
             info = (
-                bool(status and status.needs_update),
+                (not disabled) and bool(status and status.needs_update),
                 status.current if status else "",
                 status.latest if status else "",
-                bool(status and status.needs_downgrade),
+                (not disabled) and bool(status and status.needs_downgrade),
             )
             if self._painted_updates.get(record.clone_name) == info:
                 continue
@@ -742,7 +848,12 @@ class SourceAppsView(toga.Box):
 
     def _load_status_and_paths(self) -> tuple[dict[str, AppUpdate], dict[str, bool]]:
         """Version comparison plus source-bundle existence (worker thread)."""
-        statuses = update_statuses(self._records)
+        active = [
+            record
+            for record in self._records
+            if not getattr(record, "disabled", False)
+        ]
+        statuses = update_statuses(active)
         paths = {
             group.source_path
             for group in self._groups
@@ -1021,6 +1132,7 @@ class SourceAppsView(toga.Box):
             card = self._card_for(group, animate)
             card.group = group
             card.patch_updates()
+            card.patch_disabled()
             card.patch_last_opened()
             card.set_running(self._running)
             card.set_stats(
@@ -1157,7 +1269,10 @@ class SourceAppsView(toga.Box):
             group.source_app,
             group.bundle_id,
             group.source_exists,
-            tuple(group.clone_names()),
+            tuple(
+                (record.clone_name, bool(getattr(record, "disabled", False)))
+                for record in group.records
+            ),
         )
 
     def layout_grid(
@@ -1180,7 +1295,8 @@ class SourceAppsView(toga.Box):
         return sum(
             1
             for record in group.records
-            if (status := self._status.get(record.clone_name)) is not None
+            if not getattr(record, "disabled", False)
+            and (status := self._status.get(record.clone_name)) is not None
             and status.needs_update
         )
 
@@ -1188,11 +1304,15 @@ class SourceAppsView(toga.Box):
         return sum(
             1
             for record in group.records
-            if (status := self._status.get(record.clone_name)) is not None
+            if not getattr(record, "disabled", False)
+            and (status := self._status.get(record.clone_name)) is not None
             and status.needs_downgrade
         )
 
     def _needs_sync(self, clone_name: str) -> bool:
+        record = self._record_by_name.get(clone_name)
+        if record is not None and getattr(record, "disabled", False):
+            return False
         status = self._status.get(clone_name)
         return bool(status and (status.needs_update or status.needs_downgrade))
 
@@ -1347,6 +1467,8 @@ class SourceAppsView(toga.Box):
             "open_all": self._open_all,
             "close_all": self._close_all,
             "update_all": self._update_all,
+            "disable_all": self._disable_all,
+            "enable_all": self._enable_all,
             "reveal": self._reveal,
         }.get(key)
         if handler is not None:
@@ -1367,9 +1489,56 @@ class SourceAppsView(toga.Box):
             "edit": self._edit,
             "update": self._update_one,
             "detail": self._detail,
+            "toggle_disabled": self._toggle_disabled,
         }.get(key)
         if handler is not None:
             self._schedule(handler(record))
+
+    async def _toggle_disabled(self, record: CloneRecord) -> None:
+        """Freeze or unfreeze one clone from the tile context menu."""
+        if not getattr(record, "disabled", False) and record.clone_name in self._running:
+            return
+        target = not bool(getattr(record, "disabled", False))
+        try:
+            await self.clone_service.set_clone_disabled(record.clone_name, target)
+        except Exception as exc:
+            logger.warning(
+                "Could not change disabled state for %s: %s", record.clone_name, exc
+            )
+            await self._error(t("environment_error_title"), str(exc))
+            return
+        await self.refresh_sources()
+
+    async def _set_group_disabled(self, group: _SourceGroup, disabled: bool) -> None:
+        """Freeze or unfreeze every clone of one source app."""
+        records = list(group.records)
+        if not records:
+            return
+        if disabled and any(
+            not getattr(record, "disabled", False)
+            and record.clone_name in self._running
+            for record in records
+        ):
+            return
+        try:
+            await self.clone_service.set_clones_disabled(
+                [record.clone_name for record in records], disabled
+            )
+        except Exception as exc:
+            logger.warning(
+                "Could not change disabled state for %s: %s",
+                group.source_app,
+                exc,
+            )
+            await self._error(t("environment_error_title"), str(exc))
+            return
+        await self.refresh_sources()
+
+    async def _disable_all(self, group: _SourceGroup) -> None:
+        await self._set_group_disabled(group, True)
+
+    async def _enable_all(self, group: _SourceGroup) -> None:
+        await self._set_group_disabled(group, False)
 
     def _schedule(self, awaitable: Any) -> None:
         """Run a coroutine produced by a native (AppKit) callback."""
@@ -1391,6 +1560,8 @@ class SourceAppsView(toga.Box):
         loop.create_task(awaitable)
 
     async def _launch(self, record: CloneRecord) -> None:
+        if getattr(record, "disabled", False):
+            return
         try:
             await asyncio.get_running_loop().run_in_executor(
                 None, lambda: subprocess.Popen(["open", str(record.dest_path)])
@@ -1414,7 +1585,10 @@ class SourceAppsView(toga.Box):
     async def _open_all(self, group: _SourceGroup) -> None:
         """Launch the group's idle clones, spaced by the launch interval."""
         targets = [
-            record for record in group.records if record.clone_name not in self._running
+            record
+            for record in group.records
+            if not getattr(record, "disabled", False)
+            and record.clone_name not in self._running
         ]
         if not targets:
             return
@@ -1546,6 +1720,12 @@ class SourceAppsView(toga.Box):
 
     async def _update_one(self, record: CloneRecord) -> None:
         """Rebuild one clone from its source app (tile context menu)."""
+        if getattr(record, "disabled", False):
+            await self._info(
+                t("app_disabled_dialog_title"),
+                t("app_disabled_dialog_msg", app=record.clone_name),
+            )
+            return
         if record.clone_name in self._running:
             await self._info(
                 t("environment_done_title"),
@@ -1583,6 +1763,12 @@ class SourceAppsView(toga.Box):
 
     async def _edit(self, record: CloneRecord) -> None:
         """Open the clone editor and reload the page after a save."""
+        if getattr(record, "disabled", False):
+            await self._info(
+                t("app_disabled_dialog_title"),
+                t("app_disabled_dialog_msg", app=record.clone_name),
+            )
+            return
         window: CloneEditWindow
 
         async def _save_cb(updated_record: CloneRecord) -> None:

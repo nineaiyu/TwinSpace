@@ -39,6 +39,7 @@ class CloneCard(toga.Box):
         self.record = record
         self.selected = False
         self.running = False
+        self.disabled = bool(getattr(record, "disabled", False))
         self._operation_text = ""
         self.update_available = bool(update_available)
         self.downgrade_available = bool(downgrade_available) and not update_available
@@ -48,13 +49,22 @@ class CloneCard(toga.Box):
         # Card Header: Icon + Name + Strategy Tag
         header = toga.Box(style=Pack(direction=ROW, align_items=CENTER, margin=(12, 14, 6, 14)))
         app_icon = cocoa_events.load_app_icon(record.dest_path, size=32)
+        self._icon_view = None
         if app_icon is not None:
-            header.add(
-                toga.ImageView(app_icon, style=Pack(width=32, height=32, margin_right=10))
+            self._icon_view = toga.ImageView(
+                app_icon, style=Pack(width=32, height=32, margin_right=10)
             )
+            header.add(self._icon_view)
+            if self.disabled:
+                cocoa_events.set_widget_opacity(self._icon_view, 0.4)
         self.label_name = toga.Label(
             record.clone_name,
-            style=Pack(font_weight="bold", font_size=16, flex=1, color=Theme.TEXT_PRIMARY),
+            style=Pack(
+                font_weight="bold",
+                font_size=16,
+                flex=1,
+                color=Theme.TEXT_TERTIARY if self.disabled else Theme.TEXT_PRIMARY,
+            ),
         )
         is_soft = record.strategy == "soft_clone"
         strat_badge = t("card_strategy_soft") if is_soft else t("card_strategy_hard")
@@ -75,6 +85,16 @@ class CloneCard(toga.Box):
             ),
         )
         header.add(self.label_running)
+        self.label_disabled = toga.Label(
+            t("app_tile_disabled") if self.disabled else "",
+            style=Pack(
+                font_size=11.5,
+                font_weight="bold",
+                color=Theme.TEXT_SECONDARY,
+                margin_right=8,
+            ),
+        )
+        header.add(self.label_disabled)
         if getattr(record, "env_group", ""):
             self.label_env = toga.Label(
                 t("card_env_badge", name=record.env_group),
@@ -157,14 +177,22 @@ class CloneCard(toga.Box):
         btn_launch = toga.Button(
             t("btn_launch"),
             on_press=lambda w: on_launch(self.record) if on_launch else None,
+            enabled=not self.disabled,
             style=Pack(font_weight="bold", font_size=12, height=30, margin_right=4, flex=2),
         )
         btn_open_dir = toga.Button(t("btn_open_dir_short"), on_press=lambda w: on_open_dir(self.record) if on_open_dir else None, style=Pack(margin_right=4, height=30, font_size=11, flex=1))
-        btn_update = toga.Button(t("btn_update_short"), on_press=lambda w: on_update(self.record) if on_update else None, style=Pack(margin_right=4, height=30, font_size=11, flex=1))
-        btn_edit = toga.Button(t("btn_edit_short"), on_press=lambda w: on_edit(self.record) if on_edit else None, style=Pack(margin_right=4, height=30, font_size=11, flex=1))
+        btn_update = toga.Button(t("btn_update_short"), on_press=lambda w: on_update(self.record) if on_update else None, enabled=not self.disabled, style=Pack(margin_right=4, height=30, font_size=11, flex=1))
+        btn_edit = toga.Button(t("btn_edit_short"), on_press=lambda w: on_edit(self.record) if on_edit else None, enabled=not self.disabled, style=Pack(margin_right=4, height=30, font_size=11, flex=1))
         btn_detail = toga.Button(t("btn_detail_short"), on_press=lambda w: on_detail(self.record) if on_detail else None, style=Pack(height=30, font_size=11, flex=1))
         btn_delete = toga.Button(t("btn_delete_short"), on_press=lambda w: on_delete(self.record) if on_delete else None, style=Pack(height=30, font_size=11))
         configure_cocoa_danger_button(btn_delete)
+
+        self.btn_launch = btn_launch
+        self.btn_open_dir = btn_open_dir
+        self.btn_update = btn_update
+        self.btn_edit = btn_edit
+        self.btn_detail = btn_detail
+        self.btn_delete = btn_delete
 
         actions.add(btn_launch)
         actions.add(btn_open_dir)
@@ -200,12 +228,15 @@ class CloneCard(toga.Box):
         )
 
     def _menu_entries(self) -> tuple[MenuEntry, ...]:
+        disabled = bool(getattr(self, "disabled", False))
         return (
-            MenuEntry("launch", t("btn_launch")),
+            MenuEntry("launch", t("btn_launch"), enabled=not disabled),
             MenuEntry("open_dir", t("btn_open_dir_short")),
             MenuEntry("open_data_dir", t("btn_open_data_dir_short")),
-            MenuEntry("update", t("btn_update_short"), separator=True),
-            MenuEntry("edit", t("btn_edit_short")),
+            MenuEntry(
+                "update", t("btn_update_short"), enabled=not disabled, separator=True
+            ),
+            MenuEntry("edit", t("btn_edit_short"), enabled=not disabled),
             MenuEntry("detail", t("btn_detail_short")),
             MenuEntry(
                 "delete",
@@ -217,6 +248,8 @@ class CloneCard(toga.Box):
 
     def _on_menu_action(self, key: str) -> None:
         """Dispatch one right-click menu entry against the displayed record."""
+        if getattr(self, "disabled", False) and key in ("launch", "update", "edit"):
+            return
         callback = self._actions.get(key)
         if callback is not None:
             callback(self.record)
@@ -311,6 +344,8 @@ class CloneCard(toga.Box):
         ``open`` activates a running clone and launches an idle one, so the
         action is always valid — this is the fastest way to switch to a clone.
         """
+        if getattr(self, "disabled", False):
+            return
         callback = self._actions.get("launch")
         if callback is not None:
             callback(self.record)

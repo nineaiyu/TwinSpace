@@ -24,6 +24,10 @@ def update(clone_name: str) -> None:
         console.print(t("update_err_not_found", clone_name=clone_name))
         sys.exit(1)
 
+    if getattr(record, "disabled", False):
+        console.print(t("update_err_disabled", clone_name=clone_name))
+        sys.exit(1)
+
     if not Path(record.source_path).exists():
         console.print(t("update_err_source_not_found", source_path=record.source_path))
         sys.exit(1)

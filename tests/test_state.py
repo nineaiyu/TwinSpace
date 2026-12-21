@@ -364,3 +364,62 @@ def test_proxy_password_migration_and_cleanup(tmp_path):
     assert get_clone_proxy_password("SecretProxyClone") is None
 
 
+def _disabled_record(name: str = "App1") -> CloneRecord:
+    return CloneRecord(
+        clone_name=name,
+        source_app="App",
+        source_path="/Applications/App.app",
+        bundle_id="com.example.app",
+        strategy="hard_clone",
+        dest_path=f"/Applications/{name}.app",
+        data_dir=f"/tmp/{name}",
+        created_at="2026-08-20T00:00:00Z",
+    )
+
+
+def test_disabled_flag_defaults_false_and_persists(tmp_path):
+    state_file = tmp_path / "clones.yaml"
+    mgr = StateManager(state_file)
+    record = _disabled_record()
+    assert record.disabled is False
+    mgr.add(record)
+    assert mgr.load()[0].disabled is False
+
+    updated = mgr.set_clone_disabled("App1", True)
+    assert updated.disabled is True
+    assert mgr.get("App1").disabled is True
+    assert "disabled: true" in state_file.read_text(encoding="utf-8")
+
+    mgr.set_clones_disabled(["App1"], False)
+    assert mgr.get("App1").disabled is False
+
+
+def test_set_clones_disabled_updates_all_matching_records(tmp_path):
+    mgr = StateManager(tmp_path / "clones.yaml")
+    for name in ("App1", "App2", "Other"):
+        mgr.add(_disabled_record(name))
+
+    updated = mgr.set_clones_disabled(["App1", "App2"], True)
+    assert {record.clone_name for record in updated} == {"App1", "App2"}
+    flags = {record.clone_name: record.disabled for record in mgr.load()}
+    assert flags == {"App1": True, "App2": True, "Other": False}
+
+
+def test_load_legacy_record_without_disabled_defaults_false(tmp_path):
+    state_file = tmp_path / "clones.yaml"
+    state_file.write_text(
+        "- clone_name: Legacy\n"
+        "  source_app: App\n"
+        "  source_path: /Applications/App.app\n"
+        "  bundle_id: com.example.app\n"
+        "  strategy: hard_clone\n"
+        "  dest_path: /Applications/Legacy.app\n"
+        "  data_dir: /tmp/Legacy\n"
+        "  created_at: '2026-08-20T00:00:00Z'\n",
+        encoding="utf-8",
+    )
+    records = StateManager(state_file).load()
+    assert records[0].clone_name == "Legacy"
+    assert records[0].disabled is False
+
+

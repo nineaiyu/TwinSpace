@@ -225,7 +225,13 @@ class CloneDetailWindow(toga.Window):
         record = self.record
         self.label_clone_name = WrappingLabel(
             record.clone_name,
-            style=Pack(font_weight="bold", font_size=20, color=Theme.TEXT_PRIMARY),
+            style=Pack(
+                font_weight="bold",
+                font_size=20,
+                color=Theme.TEXT_TERTIARY
+                if getattr(record, "disabled", False)
+                else Theme.TEXT_PRIMARY,
+            ),
         )
         self.label_display_name = self._value_label(
             getattr(record, "display_name", None) or "—"
@@ -338,6 +344,18 @@ class CloneDetailWindow(toga.Window):
         )
 
         badges = toga.Box(style=Pack(direction=ROW, align_items=CENTER, margin_top=6))
+        if getattr(self.record, "disabled", False):
+            badges.add(
+                toga.Label(
+                    t("app_tile_disabled"),
+                    style=Pack(
+                        font_size=11.5,
+                        font_weight="bold",
+                        color=Theme.TEXT_SECONDARY,
+                        margin_right=10,
+                    ),
+                )
+            )
         badges.add(
             toga.Label(
                 self._strategy_label(),
@@ -500,10 +518,12 @@ class CloneDetailWindow(toga.Window):
         cocoa_events.configure_button_icon(self.btn_open_dir, "folder")
         footer.add(self.btn_open_dir)
 
+        disabled = bool(getattr(self.record, "disabled", False))
         if self._on_edit is not None:
             edit_button = toga.Button(
                 t("btn_edit"),
                 on_press=lambda widget: self._on_edit(self.record),
+                enabled=not disabled,
                 style=Pack(height=30, font_size=12, margin_right=8),
             )
             cocoa_events.configure_button_icon(edit_button, "pencil")
@@ -512,6 +532,7 @@ class CloneDetailWindow(toga.Window):
             update_button = toga.Button(
                 t("btn_update"),
                 on_press=lambda widget: self._on_update(self.record),
+                enabled=not disabled,
                 style=Pack(height=30, font_size=12, margin_right=8),
             )
             cocoa_events.configure_button_icon(update_button, "arrow.clockwise")

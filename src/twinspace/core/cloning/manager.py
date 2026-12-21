@@ -135,6 +135,9 @@ class CloneManager:
             if record is None:
                 logger.error("Clone '%s' not found for update", clone_name)
                 raise ValueError(f"Clone {clone_name} not found")
+            if getattr(record, "disabled", False):
+                logger.warning("Clone '%s' is disabled; refusing update", clone_name)
+                raise RuntimeError(f"Clone '{clone_name}' is disabled. Enable it before updating.")
             if not Path(record.source_path).exists():
                 logger.error("Source app not found for clone '%s': %s", clone_name, record.source_path)
                 raise FileNotFoundError(f"Source app not found: {record.source_path}")

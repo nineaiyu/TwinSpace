@@ -260,3 +260,30 @@ def test_doctor_service_trigger_xcode_install():
 
     asyncio.run(_test())
 
+
+def test_clone_service_refuses_update_for_disabled_clone(tmp_path):
+    async def _test():
+        service = CloneService(state_file=tmp_path / "clones.yaml")
+        record = CloneRecord(
+            clone_name="WeChat2",
+            source_app="WeChat",
+            source_path=str(tmp_path / "WeChat.app"),
+            bundle_id="com.tencent.xinWeChat",
+            strategy="hard_clone",
+            dest_path=str(tmp_path / "WeChat2.app"),
+            data_dir=str(tmp_path / "data"),
+            created_at="2026-08-19T00:00:00Z",
+            disabled=True,
+        )
+        service.state_manager.add(record)
+
+        with pytest.raises(RuntimeError, match="disabled"):
+            await service.update_clone("WeChat2")
+
+        updated = await service.set_clone_disabled("WeChat2", False)
+        assert updated.disabled is False
+        assert await service.set_clones_disabled(["WeChat2"], True)
+        assert service.state_manager.get("WeChat2").disabled is True
+
+    asyncio.run(_test())
+

@@ -264,3 +264,75 @@ def test_running_clones_forwards_environment_records(tmp_path):
         assert manager.running_clones("phone1") == {"ZCode-work"}
 
     assert sorted(seen) == ["Chrome-work", "ZCode-work"]
+
+
+def _disabled_environment(tmp_path):
+    state = StateManager(state_file=tmp_path / "clones.yaml")
+    for name, bundle, disabled in (
+        ("Chrome-phone1", "com.google.Chrome", True),
+        ("ZCode-phone1", "dev.zcode.app", False),
+    ):
+        dest = tmp_path / f"{name}.app"
+        dest.mkdir()
+        state.add(
+            CloneRecord(
+                clone_name=name,
+                source_app=name.split("-")[0],
+                source_path=f"/Applications/{name.split('-')[0]}.app",
+                bundle_id=bundle,
+                strategy="hard_clone",
+                dest_path=str(dest),
+                data_dir=str(tmp_path / "env" / name),
+                created_at="2026-08-20T00:00:00Z",
+                env_group="phone1",
+                env_dir=str(tmp_path / "env"),
+                disabled=disabled,
+            )
+        )
+    return state
+
+
+def test_open_environment_skips_disabled_and_reports_explicit_selection(tmp_path):
+    state = _disabled_environment(tmp_path)
+    manager = EnvironmentManager(state_manager=state)
+    calls = []
+
+    def fake_run(args, **kwargs):
+        calls.append(args)
+
+    with patch.object(manager_module.subprocess, "run", side_effect=fake_run):
+        errors = manager.open_environment("phone1")
+    assert errors == []
+    assert len(calls) == 1
+    assert "ZCode-phone1.app" in calls[0][-1]
+
+    calls.clear()
+    with patch.object(manager_module.subprocess, "run", side_effect=fake_run):
+        errors = manager.open_environment("phone1", ["chrome"])
+    assert calls == []
+    assert errors == ["Chrome-phone1: disabled"]
+
+
+def test_update_environment_skips_disabled_clones(tmp_path):
+    from unittest.mock import AsyncMock, MagicMock
+
+    state = _disabled_environment(tmp_path)
+    clone_service = MagicMock()
+    clone_service.state_manager = state
+    updated = []
+
+    async def fake_update(name):
+        updated.append(name)
+        return state.get(name)
+
+    clone_service.update_clone = AsyncMock(side_effect=fake_update)
+    manager = EnvironmentManager(clone_service=clone_service, state_manager=state)
+
+    errors = asyncio.run(manager.update_environment("phone1"))
+    assert errors == []
+    assert updated == ["ZCode-phone1"]
+
+    updated.clear()
+    errors = asyncio.run(manager.update_environment("phone1", ["chrome"]))
+    assert errors == ["Chrome-phone1: disabled"]
+    assert updated == []

@@ -284,6 +284,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "[bold red]Error:[/bold red] Source app not found at '{source_path}'",
         "zh": "[bold red]错误:[/bold red] 未在 '{source_path}' 找到源应用",
     },
+    "update_err_disabled": {
+        "en": "[red]Error:[/red] Clone '{clone_name}' is disabled. Enable it before updating.",
+        "zh": "[red]错误:[/red] 分身 '{clone_name}' 已被禁用，请先启用后再更新。",
+    },
     "update_starting": {
         "en": "[bold]Updating {clone_name}...[/bold]",
         "zh": "[bold]正在更新 {clone_name}...[/bold]",
@@ -439,6 +443,42 @@ MESSAGES: dict[str, dict[str, str]] = {
     "env_app_tile_hint": {
         "en": "{app} · {clone}\nDouble-click to open · Right-click for options",
         "zh": "{app} · {clone}\n双击打开 · 右键查看更多",
+    },
+    "env_app_menu_disable": {
+        "en": "Disable",
+        "zh": "禁用",
+    },
+    "env_app_menu_enable": {
+        "en": "Enable",
+        "zh": "启用",
+    },
+    "app_tile_disabled": {
+        "en": "Disabled",
+        "zh": "已禁用",
+    },
+    "app_disabled_tooltip": {
+        "en": "Disabled · right-click to enable",
+        "zh": "已禁用 · 右键可启用",
+    },
+    "disabled_count_badge": {
+        "en": "{count} disabled",
+        "zh": "已禁用 {count}",
+    },
+    "sources_menu_disable_all": {
+        "en": "Disable All",
+        "zh": "禁用全部",
+    },
+    "sources_menu_enable_all": {
+        "en": "Enable All",
+        "zh": "启用全部",
+    },
+    "app_disabled_dialog_title": {
+        "en": "App Disabled",
+        "zh": "应用已禁用",
+    },
+    "app_disabled_dialog_msg": {
+        "en": "{app} is disabled. Enable it before continuing.",
+        "zh": "「{app}」已被禁用，请先启用后再操作。",
     },
     "last_opened_today": {
         "en": "Last opened today at {time}",
@@ -1019,6 +1059,10 @@ MESSAGES: dict[str, dict[str, str]] = {
     "cli_open_missing": {
         "en": "Clone bundle missing on disk: {path}",
         "zh": "分身包在磁盘上不存在:{path}",
+    },
+    "cli_open_disabled": {
+        "en": "Clone '{name}' is disabled. Enable it before opening.",
+        "zh": "分身「{name}」已被禁用，请先启用后再打开。",
     },
     "cli_open_url_ok": {
         "en": "Opened {url} in {name}.",

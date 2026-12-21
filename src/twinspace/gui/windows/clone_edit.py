@@ -347,6 +347,7 @@ class CloneEditWindow(toga.Window):
             env_group=getattr(self.record, "env_group", ""),
             env_dir=getattr(self.record, "env_dir", ""),
             env_overrides=getattr(self.record, "env_overrides", {}),
+            disabled=bool(getattr(self.record, "disabled", False)),
         )
         return updated
 
