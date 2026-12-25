@@ -2,6 +2,11 @@ English | [简体中文](ReleaseNote_zh.md)
 
 # TwinSpace Release Notes
 
+## [v1.12.1] - 2026-12-25
+
+### 🔄 Upstream alignment
+- **CodeBuddy CN → WorkBuddy Code CN**: upstream 5.1.1 renamed the localized `CFBundleDisplayName` to `WorkBuddy Code CN`. The built-in app label, environment tile caption, Source Apps card title and isolation recipe now use the new name (existing clones are matched by bundle ID), and the environment tile/pill grew to 176/168 so the longer name fits without truncation. Bundle ID (`com.tencent.codebuddycn`), install path (`/Applications/CodeBuddy CN.app`), config env vars (`CODEBUDDY_CONFIG_DIR`) and clone prefix (`CodeBuddy-<env>`) are unchanged, so existing clones and data directories stay compatible.
+
 ## [v1.12.0] - 2026-12-21
 
 ### ✨ New

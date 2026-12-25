@@ -336,3 +336,16 @@ def test_update_environment_skips_disabled_clones(tmp_path):
     errors = asyncio.run(manager.update_environment("phone1", ["chrome"]))
     assert errors == ["Chrome-phone1: disabled"]
     assert updated == []
+
+
+def test_builtin_codebuddy_label_tracks_upstream_rename_without_breaking_identifiers():
+    from twinspace.core.environments.apps import app_for_key
+
+    app = app_for_key("codebuddy")
+    assert app is not None
+    assert app.label == "WorkBuddy Code CN"
+    # The upstream 5.1.1 display-name rename did not change these identifiers.
+    assert app.bundle_ids == ("com.tencent.codebuddycn",)
+    assert app.default_path == Path("/Applications/CodeBuddy CN.app")
+    assert app.clone_prefix == "CodeBuddy"
+    assert app.default_selected is True

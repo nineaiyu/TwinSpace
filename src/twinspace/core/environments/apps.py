@@ -83,7 +83,10 @@ KNOWN_APPS: tuple[EnvironmentApp, ...] = (
     ),
     EnvironmentApp(
         "codebuddy",
-        "CodeBuddy CN",
+        # Upstream 5.1.1 renamed the localized CFBundleDisplayName to
+        # "WorkBuddy Code CN"; key, bundle id, app path and clone prefix stay
+        # CodeBuddy so existing clones and isolation recipes keep working.
+        "WorkBuddy Code CN",
         ("com.tencent.codebuddycn",),
         Path("/Applications/CodeBuddy CN.app"),
         "CodeBuddy",

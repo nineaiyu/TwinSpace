@@ -94,6 +94,15 @@ def test_rebuild_groups_falls_back_to_app_name():
     assert view._groups[0].source_path == "name:Tool"
 
 
+def test_rebuild_groups_uses_builtin_label_for_renamed_upstream_app():
+    record = _record("CodeBuddy-mm", "CodeBuddy CN", "/Applications/CodeBuddy CN.app")
+    record.bundle_id = "com.tencent.codebuddycn"
+    view = _view([record])
+
+    assert view._groups[0].source_app == "WorkBuddy Code CN"
+    assert view._matches(view._groups[0], "codebuddy")
+
+
 def test_card_uses_tiles_and_running_pill_patches_in_place():
     records = [
         _record("WeChat-b2", "WeChat", "/Applications/WeChat.app"),

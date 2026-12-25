@@ -348,6 +348,7 @@ def test_load_builtin_codebuddy_isolation_recipe():
     recipe = RecipeLoader.match("com.tencent.codebuddycn")
     assert recipe is not None
     assert recipe.bundle_id == "com.tencent.codebuddycn"
+    assert recipe.app_name == "WorkBuddy Code CN"
     assert recipe.strategy == "hard_clone"
     assert recipe.app_type == "electron"
     assert recipe.injection_strategy == "launcher"

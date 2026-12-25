@@ -685,8 +685,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "zh": "还没有环境",
     },
     "environment_empty_hint": {
-        "en": "Create one environment per phone number, then install ZCode, WorkBuddy, CodeBuddy, Qoder, Trae and Chrome into it.",
-        "zh": "每个手机号建一个环境，把 ZCode、WorkBuddy、CodeBuddy、Qoder、Trae 和 Chrome 装进同一套隔离环境。",
+        "en": "Create one environment per phone number, then install ZCode, WorkBuddy, WorkBuddy Code, Qoder, Trae and Chrome into it.",
+        "zh": "每个手机号建一个环境，把 ZCode、WorkBuddy、WorkBuddy Code、Qoder、Trae 和 Chrome 装进同一套隔离环境。",
     },
     "environment_hint": {
         "en": "Each environment has its own data, Keychain namespace and Chrome profile. Apps in this environment only open this environment's browser.",

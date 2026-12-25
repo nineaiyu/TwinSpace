@@ -27,6 +27,7 @@ from toga.style.pack import CENTER, COLUMN, ROW, START
 
 from twinspace.core.app_version import AppUpdate, update_status, update_statuses
 from twinspace.core.config import get_config_value
+from twinspace.core.environments.apps import app_for_key, app_key_for_bundle_id
 from twinspace.core.i18n import t
 from twinspace.core.logger import get_logger
 from twinspace.core.state import CloneRecord, quit_clones, running_clone_names
@@ -53,6 +54,13 @@ _POOL_LIMIT = 24
 _SEARCH_DEBOUNCE = 0.12
 # Source paths are probed in the worker; this is the "unknown" placeholder.
 _NAME_PREFIX = "name:"
+
+
+def _canonical_app_name(record: CloneRecord) -> str:
+    """Use the built-in label so upstream renames show up on existing clones."""
+    key = app_key_for_bundle_id(record.bundle_id)
+    app = app_for_key(key) if key else None
+    return app.label if app else record.source_app
 
 
 def _normalise_path(raw: Any) -> str:
@@ -977,7 +985,7 @@ class SourceAppsView(toga.Box):
                 key = f"{_NAME_PREFIX}{record.source_app}"
             group = groups.get(key)
             if group is None:
-                group = _SourceGroup(key, record.source_app)
+                group = _SourceGroup(key, _canonical_app_name(record))
                 groups[key] = group
             if not group.bundle_id:
                 group.bundle_id = record.bundle_id

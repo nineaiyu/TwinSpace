@@ -426,7 +426,7 @@ twinspace migrate
 | **Isolated Environment Suite** | ZCode | `dev.zcode.app` | Hard Clone | `electron` | — |
 |  | WorkBuddy | `com.tencent.workbuddy.mac` | Hard Clone | `electron` | — |
 |  | WorkBuddy AI (intl, opt-in) | `com.workbuddy.workbuddy-ai` | Hard Clone | `electron` | — |
-|  | CodeBuddy CN | `com.tencent.codebuddycn` | Hard Clone | `electron` | — |
+|  | WorkBuddy Code CN (formerly CodeBuddy CN) | `com.tencent.codebuddycn` | Hard Clone | `electron` | — |
 |  | CodeBuddy AI (intl, opt-in) | `com.tencent.codebuddy` | Hard Clone | `electron` | — |
 |  | Qoder CN | `com.qodercn.app` | Hard Clone | `electron` | — |
 |  | Trae CN | `cn.trae.app` | Hard Clone | `electron` | — |

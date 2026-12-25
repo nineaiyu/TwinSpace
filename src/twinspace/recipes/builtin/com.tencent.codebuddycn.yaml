@@ -1,5 +1,5 @@
 bundle_id: com.tencent.codebuddycn
-app_name: CodeBuddy CN
+app_name: WorkBuddy Code CN
 strategy: hard_clone
 app_type: electron
 injection_strategy: launcher

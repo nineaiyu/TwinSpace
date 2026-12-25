@@ -2,6 +2,11 @@
 
 # TwinSpace 更新日志 (Release Notes)
 
+## [v1.12.1] - 2026-12-25
+
+### 🔄 上游对齐
+- **CodeBuddy CN 更名为 WorkBuddy Code CN**：上游 5.1.1 已将本地化 `CFBundleDisplayName` 改为 `WorkBuddy Code CN`。内置应用名称、环境磁贴标题、来源应用卡片标题与隔离配方同步改用新名称（既有分身按 Bundle ID 匹配，无需重建），磁贴与胶囊加宽到 176/168 以完整显示新名称；Bundle ID（`com.tencent.codebuddycn`）、安装路径（`/Applications/CodeBuddy CN.app`）、配置环境变量（`CODEBUDDY_CONFIG_DIR`）与克隆前缀（`CodeBuddy-<环境名>`）均保持不变，已有分身及数据目录继续兼容。
+
 ## [v1.12.0] - 2026-12-21
 
 ### ✨ 新增

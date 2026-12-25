@@ -1,8 +1,12 @@
 # 多账号多环境隔离改造说明
 
 本文对应这次源码改造：在一台 Mac 上为多个手机号分别建立
-`ZCode + WorkBuddy + CodeBuddy + Qoder + Trae + Chrome` 环境，并保证登录态、
+`ZCode + WorkBuddy + WorkBuddy Code + Qoder + Trae + Chrome` 环境，并保证登录态、
 数据目录、Keychain、浏览器 Cookie 和 OAuth 回调互不串号。
+
+> 名称说明：CodeBuddy CN 自上游 5.1.1 起显示名为 **WorkBuddy Code CN**（下文仍沿用
+> `CodeBuddy` 指代其 Bundle ID、安装路径、环境变量与克隆名，如 `CodeBuddy-phone1.app`），
+> 这些标识均未随品牌显示名改变，既有分身无需重建。
 
 ## 1. 为什么之前的克隆会串号
 
