@@ -1,0 +1,86 @@
+name: Retry runner-less macOS jobs
+
+on:
+  workflow_run:
+    workflows: ["Tests", "Release"]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: ci-retry-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    name: Re-queue jobs GitHub never assigned a runner
+    runs-on: ubuntu-latest
+    steps:
+      - name: Detect runner-less cancellation and re-run failed jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+          from datetime import datetime
+
+          if os.environ["RUN_CONCLUSION"] != "failure":
+              print("Run did not fail; nothing to retry.")
+              sys.exit(0)
+
+          attempt = int(os.environ["RUN_ATTEMPT"])
+          if attempt >= 3:
+              print(f"Attempt {attempt} reached the automatic retry limit (3); stop.")
+              sys.exit(0)
+
+          repo = os.environ["REPO"]
+          run_id = os.environ["RUN_ID"]
+          jobs = []
+          for attempt in range(3):
+              try:
+                  jobs = json.loads(subprocess.check_output(
+                      ["gh", "api", f"repos/{repo}/actions/runs/{run_id}/jobs"], text=True
+                  ))["jobs"]
+                  break
+              except subprocess.CalledProcessError:
+                  if attempt == 2:
+                      raise
+          if not jobs:
+              print("No jobs found; skip.")
+              sys.exit(0)
+
+          def to_dt(value):
+              return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+          def runner_less(job):
+              if job.get("conclusion") != "cancelled":
+                  return False
+              if job.get("runner_id") or job.get("runner_name"):
+                  return False
+              if job.get("steps"):
+                  return False
+              created, completed = job.get("created_at"), job.get("completed_at")
+              if not created or not completed:
+                  return False
+              return (to_dt(completed) - to_dt(created)).total_seconds() >= 600
+
+          failed = [j for j in jobs if j.get("conclusion") not in ("success", "skipped")]
+          if not failed or not all(runner_less(j) for j in failed):
+              print("Failure includes real step results or a short cancel; not a runner-less cancel.")
+              sys.exit(0)
+
+          names = ", ".join(j["name"] for j in failed)
+          print(f"GitHub never assigned a runner to: {names} (attempt {attempt}). Re-running failed jobs.")
+          subprocess.check_call(
+              ["gh", "run", "rerun", run_id, "--failed", "-R", repo]
+          )
+          PY
