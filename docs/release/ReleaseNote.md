@@ -2,6 +2,12 @@ English | [简体中文](ReleaseNote_zh.md)
 
 # TwinSpace Release Notes
 
+## [v1.12.2] - 2026-12-28
+
+### 🩹 Fixes
+- **Source Apps / Environments tiles back to one row by default**: v1.12.1 widened tiles to 176/168 to fit the longer `WorkBuddy Code CN` name, which dropped the default 1300pt window from 6 tiles per row to 5 and wrapped 6 clones onto a second line. Tiles and pills are back to 144/136; overlong names use single-line middle ellipsis (keeping both ends), with the full app and clone name still available in the hover tooltip and the Source Apps card heading. Only `WorkBuddy Code CN` truncates; all other built-in names fit in full.
+- **Complete, fully localized macOS menu bar**: custom commands previously used separate groups, duplicating Toga's standard menus and mixing English with Chinese; `_register_commands` also overwrote Toga's `CommandSet` with a plain list, breaking menu registration. All commands now live in the six standard `TwinSpace / File / Edit / View / Window / Help` groups, standard commands are localized too, and switching UI language retranslates the menu bar in place with no duplicates or English leftovers. "Settings… ⌘," joins the TwinSpace app menu; New Clone, Refresh, Focus Search, Quick Launch and ⌘1–⌘8 page shortcuts are unchanged.
+
 ## [v1.12.1] - 2026-12-25
 
 ### 🔄 Upstream alignment

@@ -704,9 +704,94 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "File",
         "zh": "文件",
     },
+    "menu_group_edit": {
+        "en": "Edit",
+        "zh": "编辑",
+    },
     "menu_group_view": {
         "en": "View",
         "zh": "显示",
+    },
+    "menu_group_window": {
+        "en": "Window",
+        "zh": "窗口",
+    },
+    "menu_group_help": {
+        "en": "Help",
+        "zh": "帮助",
+    },
+    # Standard macOS application menu items (Toga ships English-only defaults).
+    "menu_about": {
+        "en": "About {app}",
+        "zh": "关于 {app}",
+    },
+    "menu_preferences": {
+        "en": "Settings…",
+        "zh": "设置…",
+    },
+    "menu_quit": {
+        "en": "Quit {app}",
+        "zh": "退出 {app}",
+    },
+    "menu_hide_app": {
+        "en": "Hide {app}",
+        "zh": "隐藏 {app}",
+    },
+    "menu_hide_others": {
+        "en": "Hide Others",
+        "zh": "隐藏其他",
+    },
+    "menu_show_all": {
+        "en": "Show All",
+        "zh": "显示全部",
+    },
+    "menu_close": {
+        "en": "Close",
+        "zh": "关闭",
+    },
+    "menu_close_all": {
+        "en": "Close All",
+        "zh": "全部关闭",
+    },
+    "menu_undo": {
+        "en": "Undo",
+        "zh": "撤销",
+    },
+    "menu_redo": {
+        "en": "Redo",
+        "zh": "重做",
+    },
+    "menu_cut": {
+        "en": "Cut",
+        "zh": "剪切",
+    },
+    "menu_copy": {
+        "en": "Copy",
+        "zh": "拷贝",
+    },
+    "menu_paste": {
+        "en": "Paste",
+        "zh": "粘贴",
+    },
+    "menu_paste_and_match_style": {
+        "en": "Paste and Match Style",
+        "zh": "粘贴并匹配样式",
+    },
+    "menu_delete": {
+        "en": "Delete",
+        "zh": "删除",
+    },
+    "menu_select_all": {
+        "en": "Select All",
+        "zh": "全选",
+    },
+    "menu_minimize": {
+        "en": "Minimize",
+        "zh": "最小化",
+    },
+    "menu_visit_homepage": {
+        "en": "Visit Homepage",
+        "zh": "访问主页",
     },
     "menu_new_clone": {
         "en": "New Clone",

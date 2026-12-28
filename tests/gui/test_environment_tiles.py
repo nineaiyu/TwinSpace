@@ -72,6 +72,11 @@ def test_compute_tile_columns_clamps_to_supported_range():
     assert all(TILE_COLUMNS_MIN <= value <= TILE_COLUMNS_MAX for value in widths)
 
 
+def test_default_window_width_fits_six_tiles_in_one_row():
+    # MainWindow (1300, 760) minus 240pt sidebar and 48pt content padding.
+    assert compute_tile_columns(1300 - 240 - 48) == 6
+
+
 def test_double_click_opens_only_when_app_is_not_running(toga_app):
     calls: list[str] = []
     idle = _make_tile(
@@ -1692,18 +1697,39 @@ def test_tile_name_stays_on_one_line(toga_app):
     assert int(cell.lineBreakMode) == 5
 
 
-def test_builtin_app_names_fit_the_tile_caption(toga_app):
+def test_builtin_app_names_fit_or_truncate_with_full_name_in_tooltip(toga_app):
     from rubicon.objc import ObjCClass
+    from rubicon.objc.runtime import load_library
 
     from twinspace.core.environments.apps import KNOWN_APPS
     from twinspace.gui.components.app_tile import PILL_WIDTH
 
+    load_library("AppKit")
     font = ObjCClass("NSFont").boldSystemFontOfSize_(12.0)
     attrs = ObjCClass("NSDictionary").dictionaryWithObject_forKey_(font, "NSFont")
     string_class = ObjCClass("NSString")
 
+    # Middle-ellipsis truncation is acceptable for an unusually long upstream
+    # display name as long as the full name remains in the tooltip.
+    truncated = {"WorkBuddy Code CN"}
     for app in KNOWN_APPS:
         text = string_class.stringWithString_(app.label)
         # Toga's label cell adds horizontal padding on top of the glyph width.
         needed = float(text.sizeWithAttributes_(attrs).width) + 40.0
-        assert needed <= PILL_WIDTH, f"{app.label} needs {needed:.0f}pt"
+        if app.label not in truncated:
+            assert needed <= PILL_WIDTH, f"{app.label} needs {needed:.0f}pt"
+
+    tile = _make_tile(
+        label="WorkBuddy Code CN",
+        clone_name="CodeBuddy-mm",
+        tooltip=t(
+            "sources_tile_hint",
+            app="WorkBuddy Code CN",
+            clone="CodeBuddy-mm",
+        ),
+    )
+    assert "WorkBuddy Code CN" in tile.tooltip
+    cell = tile.name_label._impl.native.cell
+    assert bool(cell.wraps) is False
+    # NSLineBreakByTruncatingMiddle keeps both ends of the name visible.
+    assert int(cell.lineBreakMode) == 5

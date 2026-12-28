@@ -13,7 +13,6 @@ from toga.style.pack import COLUMN, ROW
 
 from twinspace import __version__
 from twinspace.core.config import get_config_value
-from twinspace.core.i18n import t
 from twinspace.core.logger import get_logger
 from twinspace.core.resources import get_app_icon_path
 from twinspace.core.timestamps import local_today
@@ -21,6 +20,7 @@ from twinspace.core.timestamps import local_today
 logger = get_logger("gui.app")
 from twinspace.gui import cocoa_events
 from twinspace.gui.components.sidebar import SidebarNav
+from twinspace.gui.menu import localize_menus, register_app_commands
 from twinspace.gui.patch_cocoa import (
     apply_cocoa_appearance,
     apply_cocoa_sidebar_material,
@@ -254,7 +254,7 @@ class TwinSpaceApp(toga.App):
         self.safe_create_task(self._last_opened_day_watch())
 
         # macOS menu bar commands with HIG daily-driver keyboard shortcuts.
-        self._register_commands()
+        register_app_commands(self)
 
     # An app left open overnight paints "今天 5:30" with yesterday's frame of
     # reference; a minute-level poll is plenty for a caption, and the app
@@ -278,66 +278,6 @@ class TwinSpaceApp(toga.App):
             if repaint is not None:
                 repaint()
 
-    def _register_commands(self) -> None:
-        """Install the app menu (File / View groups) and its keyboard shortcuts."""
-        from toga import Command, Group, Key
-
-        file_group = Group(t("menu_group_file"), order=20)
-        view_group = Group(t("menu_group_view"), order=25)
-        commands = [
-            Command(
-                self.action_new_clone,
-                t("menu_new_clone"),
-                shortcut=Key.MOD_1 + "n",
-                group=file_group,
-            ),
-            Command(
-                self.action_refresh_current,
-                t("menu_refresh"),
-                shortcut=Key.MOD_1 + "r",
-                group=view_group,
-                section=0,
-            ),
-            Command(
-                self.cmd_focus_search,
-                t("menu_focus_search"),
-                shortcut=Key.MOD_1 + "f",
-                group=view_group,
-                section=0,
-            ),
-            Command(
-                self.cmd_quick_launch,
-                t("menu_quick_launch"),
-                shortcut=Key.MOD_1 + "k",
-                group=view_group,
-                section=0,
-            ),
-        ]
-        pages = [
-            ("clones", "1"),
-            ("sources", "2"),
-            ("environments", "3"),
-            ("recipes", "4"),
-            ("probe", "5"),
-            ("doctor", "6"),
-            ("logs", "7"),
-            ("settings", "8"),
-        ]
-        for order, (page, digit) in enumerate(pages, start=1):
-            commands.append(
-                Command(
-                    lambda widget, name=page: self.sidebar.select_item(name),
-                    t(f"nav_{page}"),
-                    shortcut=Key.MOD_1 + digit,
-                    group=view_group,
-                    section=1,
-                    order=order,
-                )
-            )
-        for command in commands:
-            self.commands.add(command)
-        # Toga keeps its own registry; this list only guards against GC surprises.
-        self._commands = commands
 
     def _active_view(self) -> Any:
         """The view widget currently mounted in the content container."""
@@ -719,6 +659,8 @@ class TwinSpaceApp(toga.App):
 
     def retranslate_ui(self):
         """Dynamically refresh all UI components and views after language change."""
+        localize_menus(self)
+
         if hasattr(self, "sidebar") and self.sidebar:
             self.sidebar.retranslate()
 
