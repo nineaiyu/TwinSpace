@@ -342,11 +342,11 @@ class WizardWindow(toga.Window):
     async def _on_browse_app(self, widget: toga.Button):
         """Browse for macOS application bundle (.app) in /Applications."""
         try:
-            selected = await self.open_file_dialog(
+            selected = await self.dialog(toga.OpenFileDialog(
                 title=t("dialog_select_app_title"),
                 file_types=["app"],
                 initial_directory=Path("/Applications"),
-            )
+            ))
             if selected:
                 self.input_app_path.value = str(selected)
         except Exception:
@@ -378,9 +378,9 @@ class WizardWindow(toga.Window):
 
     async def _on_browse_icon(self, widget):
         try:
-            selected = await self.open_file_dialog(
+            selected = await self.dialog(toga.OpenFileDialog(
                 title=t("win_wizard_icon_choose"), file_types=["icns"],
-            )
+            ))
             if selected:
                 path = Path(selected).expanduser().resolve()
                 if path.suffix.lower() != ".icns" or not path.is_file():
@@ -391,16 +391,16 @@ class WizardWindow(toga.Window):
                 self.label_icon.text = path.name
                 self.btn_reset_icon.enabled = True
         except (OSError, ValueError, RuntimeError) as e:
-            await self.error_dialog(t("dialog_error_title"), str(e))
+            await self.dialog(toga.ErrorDialog(t("dialog_error_title"), str(e)))
         finally:
             configure_cocoa_window(self, floating=False)
 
     async def _on_browse_dest(self, widget: toga.Button):
         """Browse for destination directory (step 4)."""
         try:
-            selected = await self.select_folder_dialog(
+            selected = await self.dialog(toga.SelectFolderDialog(
                 title=t("dialog_select_dest_dir_title"),
-            )
+            ))
             if selected:
                 self.input_dest_dir.value = str(selected)
         except Exception:
@@ -411,9 +411,9 @@ class WizardWindow(toga.Window):
     async def _on_browse_data(self, widget: toga.Button):
         """Browse for data directory (step 5)."""
         try:
-            selected = await self.select_folder_dialog(
+            selected = await self.dialog(toga.SelectFolderDialog(
                 title=t("dialog_select_data_dir_title"),
-            )
+            ))
             if selected:
                 self.input_data_dir.value = str(selected)
         except Exception:
@@ -450,7 +450,7 @@ class WizardWindow(toga.Window):
         if self.current_step == 1:
             path_str = self.input_app_path.value.strip()
             if not path_str:
-                await self.error_dialog(t("dialog_input_required_title"), t("dialog_input_required_app_path"))
+                await self.dialog(toga.ErrorDialog(t("dialog_input_required_title"), t("dialog_input_required_app_path")))
                 return
             try:
                 # inspect forks `codesign` (and `defaults` fallbacks): keep the
@@ -460,11 +460,11 @@ class WizardWindow(toga.Window):
                 )
             except Exception as e:
                 # Fallback probe or show error
-                await self.error_dialog(t("dialog_error_title"), t("wizard_err_inspect_failed", error=e))
+                await self.dialog(toga.ErrorDialog(t("dialog_error_title"), t("wizard_err_inspect_failed", error=e)))
                 return
 
             if getattr(self.app_info, "is_ios_app", False):
-                await self.error_dialog(t("dialog_clone_error_title"), t("clone_err_ios_wrapper_unsupported"))
+                await self.dialog(toga.ErrorDialog(t("dialog_clone_error_title"), t("clone_err_ios_wrapper_unsupported")))
                 return
 
             # Recipe matching: try built-in library first (consistent with CLI cmd_clone logic),
@@ -501,13 +501,13 @@ class WizardWindow(toga.Window):
         elif self.current_step == 3:
             clone_name = self.input_clone_name.value.strip()
             if not clone_name:
-                await self.error_dialog(t("dialog_input_required_title"), t("dialog_input_required_clone_name"))
+                await self.dialog(toga.ErrorDialog(t("dialog_input_required_title"), t("dialog_input_required_clone_name")))
                 return
 
         elif self.current_step == 4:
             dest_dir = self.input_dest_dir.value.strip()
             if not dest_dir:
-                await self.error_dialog(t("dialog_input_required_title"), t("dialog_input_required_dest_dir"))
+                await self.dialog(toga.ErrorDialog(t("dialog_input_required_title"), t("dialog_input_required_dest_dir")))
                 return
             clone_name = self.input_clone_name.value.strip()
             self.input_data_dir.value = str(DEFAULT_DATA_DIR / clone_name)
@@ -537,7 +537,7 @@ class WizardWindow(toga.Window):
                         validate_proxy_credential(user, field="username")
                         validate_proxy_credential(pwd, field="password")
                 except ValueError as e:
-                    await self.error_dialog(t("dialog_validation_error_title"), str(e))
+                    await self.dialog(toga.ErrorDialog(t("dialog_validation_error_title"), str(e)))
                     return
 
             # Prepare summary for step 7
@@ -586,7 +586,7 @@ class WizardWindow(toga.Window):
             err_msg = t("clone_err_ios_wrapper_unsupported")
             self.label_status.text = t("win_wizard_status_failed", error=err_msg)
             logger.error(f"Wizard cannot clone iOS wrapper app '{self.app_info.app_name}': {err_msg}")
-            await self.error_dialog(t("dialog_clone_error_title"), err_msg)
+            await self.dialog(toga.ErrorDialog(t("dialog_clone_error_title"), err_msg))
             self.btn_next.enabled = True
             self.btn_prev.enabled = True
             return
@@ -646,7 +646,7 @@ class WizardWindow(toga.Window):
             self.progress_bar.stop()
             self.label_status.text = t("win_wizard_status_failed", error=str(e))
             logger.error(f"Wizard rejected clone inputs for '{clone_name}': {e}")
-            await self.error_dialog(t("dialog_clone_error_title"), str(e))
+            await self.dialog(toga.ErrorDialog(t("dialog_clone_error_title"), str(e)))
             self.btn_next.enabled = True
             self.btn_prev.enabled = True
             return
@@ -658,16 +658,16 @@ class WizardWindow(toga.Window):
             logger.info(f"Wizard finished successfully for clone '{clone_name}'")
             if self.on_complete_callback:
                 await self.on_complete_callback()
-            await self.info_dialog(
+            await self.dialog(toga.InfoDialog(
                 t("dialog_clone_success_title"),
                 t("dialog_clone_success_msg", path=str(dest_path)),
-            )
+            ))
             self.close()
         except Exception as e:
             self.progress_bar.stop()
             self.label_status.text = t("win_wizard_status_failed", error=str(e))
             logger.error(f"Wizard failed to create clone '{clone_name}': {e}")
-            await self.error_dialog(t("dialog_clone_error_title"), str(e))
+            await self.dialog(toga.ErrorDialog(t("dialog_clone_error_title"), str(e)))
             self.btn_next.enabled = True
             self.btn_prev.enabled = True
 

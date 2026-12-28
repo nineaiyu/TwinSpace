@@ -228,10 +228,10 @@ class BackupManagerWindow(toga.Window):
             pass
 
     async def _run_restore(self, path: Path) -> None:
-        confirmed = await self.confirm_dialog(
+        confirmed = await self.dialog(toga.ConfirmDialog(
             t("backup_restore_confirm_title"),
             t("backup_restore_confirm", name=Path(path).name),
-        )
+        ))
         if not confirmed:
             return
         self._busy = True
@@ -264,10 +264,10 @@ class BackupManagerWindow(toga.Window):
             pass
 
     async def _run_delete(self, path: Path) -> None:
-        confirmed = await self.confirm_dialog(
+        confirmed = await self.dialog(toga.ConfirmDialog(
             t("backup_delete_confirm_title"),
             t("backup_delete_confirm", name=Path(path).name),
-        )
+        ))
         if not confirmed:
             return
         try:

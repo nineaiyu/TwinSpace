@@ -1,10 +1,11 @@
 import asyncio
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import MagicMock
 
 import pytest
 import toga
 
+from tests.gui.dialog_helpers import DialogRecorder
 from twinspace.core.environments import apps as environment_apps
 from twinspace.core.environments import manager as environment_manager_module
 from twinspace.core.i18n import t
@@ -277,7 +278,7 @@ def test_environment_create_window_passes_custom_names(toga_app, tmp_path, monke
         return None
 
     service.create_environment = fake_create
-    window.info_dialog = noop_dialog
+    window.dialog = DialogRecorder().mock
     window.close = lambda: None
 
     asyncio.run(window._on_create())
@@ -429,19 +430,17 @@ def test_environment_list_export_restore_import(toga_app, tmp_path):
     assert view.top_bar.btn_secondary is not None
 
     mock_app = MagicMock()
-    mock_app.main_window.dialog = AsyncMock(return_value=tmp_path / "phone1.yaml")
-    mock_app.main_window.info_dialog = AsyncMock()
-    mock_app.main_window.error_dialog = AsyncMock()
-    mock_app.main_window.confirm_dialog = AsyncMock(return_value=True)
+    dialogs = DialogRecorder()
+    mock_app.main_window.dialog = dialogs.mock
     view.app_instance = mock_app
 
     # Export writes the portable template next to the chosen path.
     target = tmp_path / "phone1.yaml"
-    mock_app.main_window.dialog = AsyncMock(return_value=target)
+    dialogs.path = target
     asyncio.run(view._export_template("phone1"))
     assert target.exists()
     assert "version: 1" in target.read_text(encoding="utf-8")
-    mock_app.main_window.info_dialog.assert_awaited_once()
+    assert dialogs.count("InfoDialog") == 1
 
     # Restore: confirm accepted -> service called, safety info shown.
     calls = {}
@@ -449,10 +448,10 @@ def test_environment_list_export_restore_import(toga_app, tmp_path):
         name=name, archive=archive
     ) or (["ZCode-phone1"], [], Path("/safety.tar.gz"))
     archive = tmp_path / "backup.tar.gz"
-    mock_app.main_window.dialog = AsyncMock(return_value=archive)
+    dialogs.path = archive
     asyncio.run(view._restore_backup("phone1"))
     assert calls == {"name": "phone1", "archive": archive}
-    mock_app.main_window.info_dialog.assert_awaited()
+    assert dialogs.count("InfoDialog") >= 1
 
     # Import: confirm accepted -> import_environment receives the parsed spec.
     yaml_file = tmp_path / "template.yaml"
@@ -467,10 +466,10 @@ def test_environment_list_export_restore_import(toga_app, tmp_path):
         return ["Chrome-phone2"]
 
     service.import_environment = fake_import
-    mock_app.main_window.dialog = AsyncMock(return_value=yaml_file)
+    dialogs.path = yaml_file
     asyncio.run(view.on_import_template())
     assert imported["spec"].name == "phone2"
-    mock_app.main_window.info_dialog.assert_awaited()
+    assert dialogs.count("InfoDialog") >= 1
 
 
 def test_environment_card_marks_running_apps(toga_app, tmp_path):
@@ -601,7 +600,8 @@ def test_close_all_reports_apps_that_stayed_running(toga_app, tmp_path):
     view = EnvironmentListView(environment_service=service)
     view._environments = service.list_environments()
     view.app_instance = MagicMock()
-    view.app_instance.main_window.error_dialog = AsyncMock()
+    dialogs = DialogRecorder()
+    view.app_instance.main_window.dialog = dialogs.mock
     service.quit_environment = lambda name, keys=None: ["ZCode-phone1: still running"]
 
     async def noop_refresh(**kwargs):
@@ -611,6 +611,6 @@ def test_close_all_reports_apps_that_stayed_running(toga_app, tmp_path):
 
     asyncio.run(view._close_all("phone1"))
 
-    view.app_instance.main_window.error_dialog.assert_awaited()
-    message = view.app_instance.main_window.error_dialog.await_args.args[1]
+    assert dialogs.count("ErrorDialog") >= 1
+    message = dialogs.messages()[-1]
     assert "ZCode-phone1" in message

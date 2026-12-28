@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 import toga
 from toga.style.pack import HIDDEN
 
+from tests.gui.dialog_helpers import DialogRecorder
 from twinspace import __version__
 from twinspace.core.i18n import set_language, t
 from twinspace.gui.components.sidebar import SidebarNav
@@ -84,7 +85,8 @@ def test_sidebar_on_check_update_download_progress(toga_app, monkeypatch):
         set_language("zh")
         mock_app = MagicMock()
         mock_app.main_window = MagicMock()
-        mock_app.main_window.info_dialog = AsyncMock()
+        dialogs = DialogRecorder()
+        mock_app.main_window.dialog = dialogs.mock
 
         exit_called = []
         monkeypatch.setattr("os._exit", lambda code: exit_called.append(code))
@@ -116,7 +118,7 @@ def test_sidebar_on_check_update_download_progress(toga_app, monkeypatch):
         # when no exit_application is available.
         mock_app.exit_application.assert_called_once()
         assert exit_called == []
-        assert mock_app.main_window.info_dialog.called
+        assert dialogs.count("InfoDialog") == 1
         set_language(None)
 
     asyncio.run(_test())

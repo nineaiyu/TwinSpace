@@ -1847,7 +1847,7 @@ class SourceAppsView(toga.Box):
         if self.app_instance is None:
             return
         try:
-            await self.app_instance.main_window.info_dialog(title, message)
+            await self.app_instance.main_window.dialog(toga.InfoDialog(title, message))
         except Exception:
             logger.debug("Could not show the info dialog", exc_info=True)
 
@@ -1855,7 +1855,7 @@ class SourceAppsView(toga.Box):
         if self.app_instance is None:
             return
         try:
-            await self.app_instance.main_window.error_dialog(title, message)
+            await self.app_instance.main_window.dialog(toga.ErrorDialog(title, message))
         except Exception:
             logger.debug("Could not show the error dialog", exc_info=True)
 

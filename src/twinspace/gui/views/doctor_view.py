@@ -95,14 +95,14 @@ class DoctorView(toga.Box):
                 msg = t("doctor_dialog_install_error_msg", error=status)
 
             if self.app_instance and hasattr(self.app_instance, "main_window") and self.app_instance.main_window:
-                await self.app_instance.main_window.info_dialog(title, msg)
+                await self.app_instance.main_window.dialog(toga.InfoDialog(title, msg))
         except Exception as e:
             logger.error(f"Error executing action_install_xcode: {e}")
             if self.app_instance and hasattr(self.app_instance, "main_window") and self.app_instance.main_window:
-                await self.app_instance.main_window.info_dialog(
+                await self.app_instance.main_window.dialog(toga.InfoDialog(
                     t("doctor_dialog_install_title"),
                     t("doctor_dialog_install_error_msg", error=str(e)),
-                )
+                ))
         finally:
             if self.btn_install_xcode:
                 self.btn_install_xcode.enabled = True

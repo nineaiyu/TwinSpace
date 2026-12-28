@@ -2,6 +2,11 @@
 
 # TwinSpace 更新日志 (Release Notes)
 
+## [v1.12.3] - 2026-12-28
+
+### 🩹 修复
+- **全面迁移至 Toga 0.6 对话框 API**：CI 与新版构建环境安装的 Toga 0.6.0 移除了 0.5 中已弃用的 `Window.open_file_dialog` / `select_folder_dialog` / `confirm_dialog` / `info_dialog` / `error_dialog` 等方法，新建分身向导的浏览按钮和全局确认/提示弹窗会报 `AttributeError`。现在源码中全部 127 处调用已直接迁移到 `await window.dialog(toga.XxxDialog(...))`，不再依赖任何旧 API 或兼容垫片；GUI 测试同步改用 `DialogRecorder` 断言对话框类型与内容，依赖约束收紧为 `toga>=0.6,<0.7` 以防未来版本再次破坏。
+
 ## [v1.12.2] - 2026-12-28
 
 ### 🩹 修复

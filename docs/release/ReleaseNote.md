@@ -2,6 +2,11 @@ English | [简体中文](ReleaseNote_zh.md)
 
 # TwinSpace Release Notes
 
+## [v1.12.3] - 2026-12-28
+
+### 🩹 Fixes
+- **Migrated all dialogs to the Toga 0.6 API**: CI and fresh build environments install Toga 0.6.0, which removed the deprecated `Window.open_file_dialog`, `select_folder_dialog`, `confirm_dialog`, `info_dialog`, `error_dialog` and related helpers from 0.5, breaking the clone wizard's browse buttons and confirmation/alert dialogs with `AttributeError`. All 127 call sites now use `await window.dialog(toga.XxxDialog(...))` directly with no legacy API or compatibility shims; GUI tests use a `DialogRecorder` to assert dialog types and content, and the dependency is pinned to `toga>=0.6,<0.7` to guard against future breaking releases.
+
 ## [v1.12.2] - 2026-12-28
 
 ### 🩹 Fixes

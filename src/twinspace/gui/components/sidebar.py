@@ -250,10 +250,10 @@ class SidebarNav(toga.Box):
             self.progress_bar.style.visibility = HIDDEN
             self.lbl_update_status.text = t("update_done_title")
             if self.app_instance and hasattr(self.app_instance, "main_window") and self.app_instance.main_window:
-                await self.app_instance.main_window.info_dialog(
+                await self.app_instance.main_window.dialog(toga.InfoDialog(
                     t("update_done_title"),
                     t("update_done_msg", ver=info.version),
-                )
+                ))
             # Shut down through the normal exit path so the tray icon and log
             # listeners are cleaned up; hard-exit only as a last resort.
             if self.app_instance and hasattr(self.app_instance, "exit_application"):

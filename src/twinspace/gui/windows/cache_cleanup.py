@@ -472,10 +472,10 @@ class CacheCleanupWindow(toga.Window):
         self.label_status.text = t("storage_cleanup_done", size=format_size(freed))
         if errors:
             try:
-                await self.error_dialog(
+                await self.dialog(toga.ErrorDialog(
                     t("environment_error_title"),
                     t("storage_cleanup_error", errors="\n".join(errors[:8])),
-                )
+                ))
             except Exception:
                 logger.debug("Could not show the cleanup errors", exc_info=True)
         if self._on_cleaned is not None:

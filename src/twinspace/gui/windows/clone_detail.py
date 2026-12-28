@@ -169,13 +169,13 @@ class CloneDetailWindow(toga.Window):
         loop = asyncio.get_running_loop()
         found = await loop.run_in_executor(None, self._scan_caches)
         if not found:
-            await self.info_dialog(t("dialog_cache_cleanup_title"), t("detail_cache_none"))
+            await self.dialog(toga.InfoDialog(t("dialog_cache_cleanup_title"), t("detail_cache_none")))
             return
         total = sum(size for _path, size in found)
-        confirmed = await self.confirm_dialog(
+        confirmed = await self.dialog(toga.ConfirmDialog(
             t("dialog_cache_cleanup_title"),
             t("dialog_cache_cleanup_msg", size=format_size(total)),
-        )
+        ))
         if not confirmed:
             return
 

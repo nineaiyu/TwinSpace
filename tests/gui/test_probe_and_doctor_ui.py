@@ -2,6 +2,7 @@ import asyncio
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from tests.gui.dialog_helpers import DialogRecorder
 from twinspace.core.app_prober import ProbeResult
 from twinspace.core.i18n import t
 from twinspace.core.models import AppInfo
@@ -113,14 +114,15 @@ def test_doctor_view_action_install_xcode():
     async def _test():
         doctor_service = DoctorService()
         mock_app = MagicMock()
-        mock_app.main_window.info_dialog = AsyncMock()
+        dialogs = DialogRecorder()
+        mock_app.main_window.dialog = dialogs.mock
 
         view = DoctorView(doctor_service=doctor_service, app=mock_app)
 
         with patch.object(doctor_service, "trigger_xcode_install", new=AsyncMock(return_value=(True, "launched"))) as mock_trigger:
             await view.action_install_xcode()
             assert mock_trigger.called
-            assert mock_app.main_window.info_dialog.called
+            assert dialogs.count("InfoDialog") == 1
 
     asyncio.run(_test())
 
@@ -201,14 +203,15 @@ def test_probe_view_invalid_path_localized_error():
         probe_service = ProbeService()
         view = ProbeView(probe_service=probe_service, recipe_service=RecipeService(custom_recipes_dir=Path("/tmp/x")))
         mock_app = MagicMock()
-        mock_app.main_window.error_dialog = AsyncMock()
+        dialogs = DialogRecorder()
+        mock_app.main_window.dialog = dialogs.mock
         view.app_instance = mock_app
 
         view.input_path.value = "/tmp/definitely_missing.app"
         await view.do_probe()
 
-        assert mock_app.main_window.error_dialog.called
-        message = mock_app.main_window.error_dialog.call_args.args[1]
+        assert dialogs.count("ErrorDialog") == 1
+        message = dialogs.messages()[0]
         assert "not a valid macOS .app bundle" in message
 
     asyncio.run(_test())

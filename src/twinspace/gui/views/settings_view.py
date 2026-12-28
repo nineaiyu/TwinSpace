@@ -428,10 +428,10 @@ class SettingsView(toga.Box):
     async def _on_browse_base(self, widget: toga.Button):
         if self.app_instance and hasattr(self.app_instance, "main_window"):
             try:
-                selected = await self.app_instance.main_window.select_folder_dialog(
+                selected = await self.app_instance.main_window.dialog(toga.SelectFolderDialog(
                     title=t("dialog_select_root_dir_title"),
                     initial_directory=Path(self.input_base_dir.value.strip() or str(DEFAULT_TWINSPACE_DIR)),
-                )
+                ))
                 if selected:
                     self.input_base_dir.value = str(selected)
                     self._sync_storage_labels()
@@ -449,10 +449,10 @@ class SettingsView(toga.Box):
                 validate_path_component(base_dir, field="base_dir")
             except ValueError as e:
                 if self.app_instance and hasattr(self.app_instance, "main_window"):
-                    await self.app_instance.main_window.error_dialog(
+                    await self.app_instance.main_window.dialog(toga.ErrorDialog(
                         t("dialog_validation_error_title"),
                         str(e),
-                    )
+                    ))
                 return
 
         port = 7890
@@ -474,10 +474,10 @@ class SettingsView(toga.Box):
                     validate_proxy_credential(pwd, field="password")
             except ValueError as e:
                 if self.app_instance and hasattr(self.app_instance, "main_window"):
-                    await self.app_instance.main_window.error_dialog(
+                    await self.app_instance.main_window.dialog(toga.ErrorDialog(
                         t("dialog_validation_error_title"),
                         str(e),
-                    )
+                    ))
                 return
 
         proxy_dict = {
@@ -519,10 +519,10 @@ class SettingsView(toga.Box):
             interval = -1.0
         if not 0 <= interval <= 30:
             if self.app_instance and hasattr(self.app_instance, "main_window"):
-                await self.app_instance.main_window.error_dialog(
+                await self.app_instance.main_window.dialog(toga.ErrorDialog(
                     t("dialog_validation_error_title"),
                     t("settings_err_launch_interval"),
-                )
+                ))
             return
         set_config_value("launch_interval", interval)
 
@@ -534,10 +534,10 @@ class SettingsView(toga.Box):
             retention = 0
         if not 1 <= retention <= 50:
             if self.app_instance and hasattr(self.app_instance, "main_window"):
-                await self.app_instance.main_window.error_dialog(
+                await self.app_instance.main_window.dialog(toga.ErrorDialog(
                     t("dialog_validation_error_title"),
                     t("settings_err_backup_retention"),
-                )
+                ))
             return
         set_config_value("backup_retention", retention)
 
@@ -561,9 +561,9 @@ class SettingsView(toga.Box):
         enabled_resources = [k for keys in resource_selections.values() for k in keys] if resources_effective else []
         logger.info(f"Settings saved: base_dir='{base_dir}', proxy_enabled={proxy_enabled}, minimize_to_tray={minimize_to_tray}, host_resources={enabled_resources or 'off'}")
         if self.app_instance and hasattr(self.app_instance, "main_window"):
-            await self.app_instance.main_window.info_dialog(
+            await self.app_instance.main_window.dialog(toga.InfoDialog(
                 t("dialog_settings_saved_title"),
                 t("dialog_settings_saved_msg"),
-            )
+            ))
 
 

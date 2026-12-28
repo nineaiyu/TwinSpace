@@ -1707,20 +1707,20 @@ class CloneListView(toga.Box):
                 "Refused launch for disabled clone '%s'", record.clone_name
             )
             if self.app_instance and hasattr(self.app_instance, "main_window"):
-                await self.app_instance.main_window.info_dialog(
+                await self.app_instance.main_window.dialog(toga.InfoDialog(
                     t("app_disabled_dialog_title"),
                     t("app_disabled_dialog_msg", app=record.clone_name),
-                )
+                ))
             return
         dest_path = Path(record.dest_path)
         logger.info(f"Launching clone '{record.clone_name}' at '{dest_path}'")
         if not dest_path.exists():
             logger.error(f"Cannot launch clone '{record.clone_name}': file does not exist at '{dest_path}'")
             if self.app_instance and hasattr(self.app_instance, "main_window"):
-                await self.app_instance.main_window.error_dialog(
+                await self.app_instance.main_window.dialog(toga.ErrorDialog(
                     t("dialog_launch_error_title"),
                     t("dialog_launch_error_not_found", path=str(dest_path)),
-                )
+                ))
             return
 
         loop = asyncio.get_running_loop()
@@ -1731,7 +1731,7 @@ class CloneListView(toga.Box):
         except Exception as e:
             logger.error(f"Failed to launch clone '{record.clone_name}': {e}")
             if self.app_instance and hasattr(self.app_instance, "main_window"):
-                await self.app_instance.main_window.error_dialog(t("dialog_launch_error_title"), t("dialog_launch_error_failed", error=str(e)))
+                await self.app_instance.main_window.dialog(toga.ErrorDialog(t("dialog_launch_error_title"), t("dialog_launch_error_failed", error=str(e))))
 
     async def on_open_clone_dir(self, record: Optional[CloneRecord]):
         if not record:
@@ -1747,14 +1747,14 @@ class CloneListView(toga.Box):
             else:
                 logger.error(f"Cannot open directory for clone '{record.clone_name}': path does not exist at '{dest_path}'")
                 if self.app_instance and hasattr(self.app_instance, "main_window"):
-                    await self.app_instance.main_window.error_dialog(
+                    await self.app_instance.main_window.dialog(toga.ErrorDialog(
                         t("dialog_launch_error_title"),
                         t("dialog_launch_error_not_found", path=str(dest_path)),
-                    )
+                    ))
         except Exception as e:
             logger.error(f"Failed to open directory for clone '{record.clone_name}': {e}")
             if self.app_instance and hasattr(self.app_instance, "main_window"):
-                await self.app_instance.main_window.error_dialog(t("dialog_launch_error_title"), str(e))
+                await self.app_instance.main_window.dialog(toga.ErrorDialog(t("dialog_launch_error_title"), str(e)))
 
     async def on_open_data_dir(self, record: Optional[CloneRecord]):
         """Reveal the clone's isolated data directory in Finder."""
@@ -1777,7 +1777,7 @@ class CloneListView(toga.Box):
         except Exception as e:
             logger.error(f"Failed to open data directory for clone '{record.clone_name}': {e}")
             if self.app_instance and hasattr(self.app_instance, "main_window"):
-                await self.app_instance.main_window.error_dialog(t("dialog_launch_error_title"), str(e))
+                await self.app_instance.main_window.dialog(toga.ErrorDialog(t("dialog_launch_error_title"), str(e)))
 
     async def on_detail_clone(self, record: Optional[CloneRecord]):
         if not record:
@@ -1856,7 +1856,7 @@ class CloneListView(toga.Box):
 
         if errors and self.app_instance and hasattr(self.app_instance, "main_window"):
             err_details = "\n".join(f"- {name}: {err}" for name, err in errors)
-            await self.app_instance.main_window.error_dialog(
+            await self.app_instance.main_window.dialog(toga.ErrorDialog(
                 t("dialog_batch_summary_title"),
                 t(
                     "dialog_batch_summary_msg",
@@ -1864,7 +1864,7 @@ class CloneListView(toga.Box):
                     failed=len(errors),
                     errors=err_details,
                 ),
-            )
+            ))
 
     async def on_close_selected(self) -> None:
         """Quit every selected clone that is currently running."""
@@ -1880,9 +1880,9 @@ class CloneListView(toga.Box):
         targets = [record for record in records if record.clone_name in running]
         if not targets:
             if self.app_instance and hasattr(self.app_instance, "main_window"):
-                await self.app_instance.main_window.info_dialog(
+                await self.app_instance.main_window.dialog(toga.InfoDialog(
                     t("clone_close_none_title"), t("clone_close_none_msg")
-                )
+                ))
             return
 
         errors: list[tuple[str, str]] = []
@@ -1907,7 +1907,7 @@ class CloneListView(toga.Box):
         if errors and self.app_instance and hasattr(self.app_instance, "main_window"):
             err_details = "\n".join(f"- {name}: {err}" for name, err in errors)
             if total > 1:
-                await self.app_instance.main_window.error_dialog(
+                await self.app_instance.main_window.dialog(toga.ErrorDialog(
                     t("dialog_batch_summary_title"),
                     t(
                         "dialog_batch_summary_msg",
@@ -1915,11 +1915,11 @@ class CloneListView(toga.Box):
                         failed=len(errors),
                         errors=err_details,
                     ),
-                )
+                ))
             else:
-                await self.app_instance.main_window.error_dialog(
+                await self.app_instance.main_window.dialog(toga.ErrorDialog(
                     t("environment_error_title"), err_details
-                )
+                ))
 
     async def on_update_clone(self, target: Optional[CloneRecord | list[CloneRecord]] = None):
         if target is None:
@@ -2000,15 +2000,15 @@ class CloneListView(toga.Box):
             succ_count = total - len(failed_list)
             err_details = "\n".join(f"- {name}: {err}" for name, err in failed_list)
             if total > 1:
-                await self.app_instance.main_window.error_dialog(
+                await self.app_instance.main_window.dialog(toga.ErrorDialog(
                     t("dialog_batch_summary_title"),
                     t("dialog_batch_summary_msg", success=succ_count, failed=len(failed_list), errors=err_details),
-                )
+                ))
             else:
-                await self.app_instance.main_window.error_dialog(
+                await self.app_instance.main_window.dialog(toga.ErrorDialog(
                     t("dialog_update_error_title"),
                     failed_list[0][1],
-                )
+                ))
 
     def _names_summary(self, records: list[CloneRecord]) -> str:
         """Comma separated clone names for a confirmation dialog (capped)."""
@@ -2058,21 +2058,21 @@ class CloneListView(toga.Box):
         if self.app_instance and hasattr(self.app_instance, "main_window"):
             if len(records) == 1:
                 record = active_records[0]
-                confirmed = await self.app_instance.main_window.confirm_dialog(
+                confirmed = await self.app_instance.main_window.dialog(toga.ConfirmDialog(
                     t("dialog_delete_confirm_title"),
                     t("dialog_delete_confirm_msg", name=record.clone_name),
-                )
+                ))
                 if not confirmed:
                     return
 
-                delete_data = await self.app_instance.main_window.confirm_dialog(
+                delete_data = await self.app_instance.main_window.dialog(toga.ConfirmDialog(
                     t("dialog_delete_data_confirm_title"),
                     t("dialog_delete_data_confirm_msg", path=record.data_dir),
-                )
+                ))
             else:
                 # A multi-selection keeps the batch dialog even when running
                 # apps shrink the target list, so the skipped apps are named.
-                confirmed = await self.app_instance.main_window.confirm_dialog(
+                confirmed = await self.app_instance.main_window.dialog(toga.ConfirmDialog(
                     t("dialog_batch_delete_confirm_title"),
                     t(
                         "dialog_batch_delete_confirm_msg",
@@ -2080,14 +2080,14 @@ class CloneListView(toga.Box):
                         names=self._names_summary(active_records),
                     )
                     + self._skipped_running_note(running_records),
-                )
+                ))
                 if not confirmed:
                     return
 
-                delete_data = await self.app_instance.main_window.confirm_dialog(
+                delete_data = await self.app_instance.main_window.dialog(toga.ConfirmDialog(
                     t("dialog_batch_delete_data_confirm_title"),
                     t("dialog_batch_delete_data_confirm_msg", count=total),
-                )
+                ))
 
         for r in active_records:
             self._busy_clones.add(r.clone_name)
@@ -2123,13 +2123,13 @@ class CloneListView(toga.Box):
             succ_count = total - len(failed_list)
             err_details = "\n".join(f"- {name}: {err}" for name, err in failed_list)
             if total > 1:
-                await self.app_instance.main_window.error_dialog(
+                await self.app_instance.main_window.dialog(toga.ErrorDialog(
                     t("dialog_batch_summary_title"),
                     t("dialog_batch_summary_msg", success=succ_count, failed=len(failed_list), errors=err_details),
-                )
+                ))
             else:
-                await self.app_instance.main_window.error_dialog(
+                await self.app_instance.main_window.dialog(toga.ErrorDialog(
                     t("dialog_error_title"),
                     failed_list[0][1],
-                )
+                ))
 

@@ -529,7 +529,7 @@ async def confirm_with_labels(
     result arrives through the completion block, so nothing blocks the loop.
     """
     if not _ensure_appkit():
-        return bool(await window.confirm_dialog(title, message))
+        return bool(await window.dialog(toga.ConfirmDialog(title, message)))
     try:
         import asyncio
 
@@ -537,7 +537,7 @@ async def confirm_with_labels(
 
         host = getattr(getattr(window, "_impl", None), "native", None)
         if host is None:
-            return bool(await window.confirm_dialog(title, message))
+            return bool(await window.dialog(toga.ConfirmDialog(title, message)))
 
         future: asyncio.Future[bool] = asyncio.get_running_loop().create_future()
         alert = ObjCClass("NSAlert").alloc().init()
@@ -554,7 +554,7 @@ async def confirm_with_labels(
         alert.beginSheetModalForWindow_completionHandler_(host, _completion)
     except Exception:
         logger.debug("Labelled confirm failed; using the default dialog", exc_info=True)
-        return bool(await window.confirm_dialog(title, message))
+        return bool(await window.dialog(toga.ConfirmDialog(title, message)))
     return bool(await future)
 
 

@@ -1686,9 +1686,9 @@ class EnvironmentListView(toga.Box):
         except Exception as exc:
             errors = [str(exc)]
         if errors and self.app_instance:
-            await self.app_instance.main_window.error_dialog(
+            await self.app_instance.main_window.dialog(toga.ErrorDialog(
                 t("environment_error_title"), "\n".join(errors)
-            )
+            ))
             return
         # Repaint the dots straight away; no full page rebuild is involved.
         self._mark_environment_running(name, True)
@@ -1701,14 +1701,14 @@ class EnvironmentListView(toga.Box):
         target_names = {r.clone_name for r in env.records} if env else set()
         outside_running = len(self._running_clones - target_names)
         if self.app_instance and outside_running:
-            confirmed = await self.app_instance.main_window.confirm_dialog(
+            confirmed = await self.app_instance.main_window.dialog(toga.ConfirmDialog(
                 t("environment_switch_confirm_title"),
                 t(
                     "environment_switch_confirm",
                     name=name,
                     count=outside_running,
                 ),
-            )
+            ))
             if not confirmed:
                 return
 
@@ -1727,10 +1727,10 @@ class EnvironmentListView(toga.Box):
         except Exception as exc:
             open_errors, quit_errors = [str(exc)], []
         if (open_errors or quit_errors) and self.app_instance:
-            await self.app_instance.main_window.error_dialog(
+            await self.app_instance.main_window.dialog(toga.ErrorDialog(
                 t("environment_quit_error_title"),
                 "\n".join(quit_errors + open_errors),
-            )
+            ))
         self._mark_environment_running(name, True)
         if env:
             await self._record_opened(
@@ -1799,10 +1799,10 @@ class EnvironmentListView(toga.Box):
         except Exception as exc:
             errors = [str(exc)]
         if errors and self.app_instance:
-            await self.app_instance.main_window.error_dialog(
+            await self.app_instance.main_window.dialog(toga.ErrorDialog(
                 t("environment_quit_error_title"),
                 t("environment_quit_error", apps=self._failed_app_names(errors)),
-            )
+            ))
             await self.refresh_environments(show_loading=False)
             return
         self._mark_environment_running(name, False)
@@ -1822,9 +1822,9 @@ class EnvironmentListView(toga.Box):
                 "Could not change disabled state for %s: %s", record.clone_name, exc
             )
             if self.app_instance:
-                await self.app_instance.main_window.error_dialog(
+                await self.app_instance.main_window.dialog(toga.ErrorDialog(
                     t("environment_error_title"), str(exc)
-                )
+                ))
             return
         await self.refresh_environments(show_loading=False)
 
@@ -1856,14 +1856,14 @@ class EnvironmentListView(toga.Box):
             errors = [str(exc)]
         if errors and self.app_instance:
             if running:
-                await self.app_instance.main_window.error_dialog(
+                await self.app_instance.main_window.dialog(toga.ErrorDialog(
                     t("environment_quit_error_title"),
                     t("environment_quit_error", apps=self._failed_app_names(errors)),
-                )
+                ))
             else:
-                await self.app_instance.main_window.error_dialog(
+                await self.app_instance.main_window.dialog(toga.ErrorDialog(
                     t("environment_error_title"), "\n".join(errors)
-                )
+                ))
             await self.refresh_environments(show_loading=False)
             return
         # Flip the tile immediately instead of tearing the page down and
@@ -1929,17 +1929,17 @@ class EnvironmentListView(toga.Box):
         )
         if record is not None and getattr(record, "disabled", False):
             if self.app_instance:
-                await self.app_instance.main_window.info_dialog(
+                await self.app_instance.main_window.dialog(toga.InfoDialog(
                     t("app_disabled_dialog_title"),
                     t("app_disabled_dialog_msg", app=clone_name),
-                )
+                ))
             return
         if self._is_running(clone_name):
             if self.app_instance:
-                await self.app_instance.main_window.info_dialog(
+                await self.app_instance.main_window.dialog(toga.InfoDialog(
                     t("environment_done_title"),
                     t("environment_app_running", app=clone_name),
-                )
+                ))
             return
         if self.app_instance:
             confirmed = await self._confirm(
@@ -1959,21 +1959,21 @@ class EnvironmentListView(toga.Box):
             )
         except Exception as exc:
             if self.app_instance:
-                await self.app_instance.main_window.error_dialog(
+                await self.app_instance.main_window.dialog(toga.ErrorDialog(
                     t("environment_error_title"), str(exc)
-                )
+                ))
             return
         if errors:
             if self.app_instance:
-                await self.app_instance.main_window.error_dialog(
+                await self.app_instance.main_window.dialog(toga.ErrorDialog(
                     t("environment_error_title"),
                     t("environment_update_error", errors="\n".join(errors)),
-                )
+                ))
         elif self.app_instance:
-            await self.app_instance.main_window.info_dialog(
+            await self.app_instance.main_window.dialog(toga.InfoDialog(
                 t("environment_done_title"),
                 t("environment_app_update_done", app=clone_name),
-            )
+            ))
         await self._on_environment_changed()
 
     def _selected_records(self) -> list[CloneRecord]:
@@ -2030,9 +2030,9 @@ class EnvironmentListView(toga.Box):
         await self._record_opened(opened)
         self._schedule(self._verify_running_later())
         if errors and self.app_instance:
-            await self.app_instance.main_window.error_dialog(
+            await self.app_instance.main_window.dialog(toga.ErrorDialog(
                 t("environment_error_title"), "\n".join(errors)
-            )
+            ))
 
     async def _batch_close_selected(self) -> None:
         """Close every selected app that is currently running."""
@@ -2058,10 +2058,10 @@ class EnvironmentListView(toga.Box):
                 self._mark_running(env_name, key, False)
         self._schedule(self._verify_running_later())
         if errors and self.app_instance:
-            await self.app_instance.main_window.error_dialog(
+            await self.app_instance.main_window.dialog(toga.ErrorDialog(
                 t("environment_quit_error_title"),
                 t("environment_quit_error", apps=self._failed_app_names(errors)),
-            )
+            ))
 
     @_exclusive("update")
     async def _batch_update_selected(self) -> None:
@@ -2081,17 +2081,17 @@ class EnvironmentListView(toga.Box):
         ]
         if not outdated:
             if self.app_instance:
-                await self.app_instance.main_window.info_dialog(
+                await self.app_instance.main_window.dialog(toga.InfoDialog(
                     t("environment_done_title"),
                     t("environment_update_none_selected"),
-                )
+                ))
             return
         if not targets:
             if self.app_instance:
-                await self.app_instance.main_window.info_dialog(
+                await self.app_instance.main_window.dialog(toga.InfoDialog(
                     t("environment_done_title"),
                     t("environment_batch_update_all_running"),
-                )
+                ))
             return
         groups = self._group_by_environment(targets)
         if not groups:
@@ -2130,15 +2130,15 @@ class EnvironmentListView(toga.Box):
         if not self.app_instance:
             return
         if errors:
-            await self.app_instance.main_window.error_dialog(
+            await self.app_instance.main_window.dialog(toga.ErrorDialog(
                 t("environment_error_title"),
                 t("environment_update_error", errors="\n".join(errors)),
-            )
+            ))
         else:
-            await self.app_instance.main_window.info_dialog(
+            await self.app_instance.main_window.dialog(toga.InfoDialog(
                 t("environment_done_title"),
                 t("environment_batch_update_done", count=updated),
-            )
+            ))
 
     @_exclusive("rebuild")
     async def _batch_rebuild_selected(self) -> None:
@@ -2157,10 +2157,10 @@ class EnvironmentListView(toga.Box):
             if not eligible:
                 return
             if self.app_instance:
-                await self.app_instance.main_window.info_dialog(
+                await self.app_instance.main_window.dialog(toga.InfoDialog(
                     t("environment_done_title"),
                     t("environment_batch_update_all_running"),
-                )
+                ))
             return
         groups = self._group_by_environment(targets)
         if not groups:
@@ -2198,15 +2198,15 @@ class EnvironmentListView(toga.Box):
         if not self.app_instance:
             return
         if errors:
-            await self.app_instance.main_window.error_dialog(
+            await self.app_instance.main_window.dialog(toga.ErrorDialog(
                 t("environment_error_title"),
                 t("environment_update_error", errors="\n".join(errors)),
-            )
+            ))
         else:
-            await self.app_instance.main_window.info_dialog(
+            await self.app_instance.main_window.dialog(toga.InfoDialog(
                 t("environment_done_title"),
                 t("environment_batch_rebuild_done", count=rebuilt),
-            )
+            ))
 
     @_exclusive("delete")
     async def _delete_clones(self, records: list[CloneRecord]) -> None:
@@ -2230,28 +2230,28 @@ class EnvironmentListView(toga.Box):
         # of silently disappearing from the confirmation.
         if len(records) == 1:
             record = active[0]
-            confirmed = await window.confirm_dialog(
+            confirmed = await window.dialog(toga.ConfirmDialog(
                 t("dialog_delete_confirm_title"),
                 t("dialog_delete_confirm_msg", name=record.clone_name),
-            )
+            ))
             if not confirmed:
                 return
-            delete_data = await window.confirm_dialog(
+            delete_data = await window.dialog(toga.ConfirmDialog(
                 t("dialog_delete_data_confirm_title"),
                 t("dialog_delete_data_confirm_msg", path=record.data_dir),
-            )
+            ))
         else:
-            confirmed = await window.confirm_dialog(
+            confirmed = await window.dialog(toga.ConfirmDialog(
                 t("dialog_batch_delete_confirm_title"),
                 t("dialog_batch_delete_confirm_msg", count=total, names=self._app_list_text(active))
                 + self._skipped_running_text(skipped),
-            )
+            ))
             if not confirmed:
                 return
-            delete_data = await window.confirm_dialog(
+            delete_data = await window.dialog(toga.ConfirmDialog(
                 t("dialog_batch_delete_data_confirm_title"),
                 t("dialog_batch_delete_data_confirm_msg", count=total),
-            )
+            ))
 
         failed_list: list[tuple[str, str]] = []
         for index, record in enumerate(active, 1):
@@ -2275,7 +2275,7 @@ class EnvironmentListView(toga.Box):
         succ_count = total - len(failed_list)
         if total > 1:
             err_details = "\n".join(f"- {name}: {err}" for name, err in failed_list)
-            await window.error_dialog(
+            await window.dialog(toga.ErrorDialog(
                 t("dialog_batch_summary_title"),
                 t(
                     "dialog_batch_summary_msg",
@@ -2283,9 +2283,9 @@ class EnvironmentListView(toga.Box):
                     failed=len(failed_list),
                     errors=err_details,
                 ),
-            )
+            ))
         else:
-            await window.error_dialog(t("dialog_error_title"), failed_list[0][1])
+            await window.dialog(toga.ErrorDialog(t("dialog_error_title"), failed_list[0][1]))
 
     async def _reveal_path(self, path: str | Path) -> None:
         target = Path(path)
@@ -2324,16 +2324,16 @@ class EnvironmentListView(toga.Box):
         ]
         skipped = [record for record in outdated if self._is_running(record.clone_name)]
         if not outdated:
-            await self.app_instance.main_window.info_dialog(
+            await self.app_instance.main_window.dialog(toga.InfoDialog(
                 t("environment_done_title"),
                 t("environment_update_all_none", name=name),
-            )
+            ))
             return
         if not targets:
-            await self.app_instance.main_window.info_dialog(
+            await self.app_instance.main_window.dialog(toga.InfoDialog(
                 t("environment_done_title"),
                 t("environment_update_all_running", name=name),
-            )
+            ))
             return
         rollbacks = [
             record for record in targets if self._needs_downgrade(record.clone_name)
@@ -2359,20 +2359,20 @@ class EnvironmentListView(toga.Box):
                 on_progress=self._progress_reporter(name, "environment_progress_updating"),
             )
         except Exception as exc:
-            await self.app_instance.main_window.error_dialog(
+            await self.app_instance.main_window.dialog(toga.ErrorDialog(
                 t("environment_error_title"), str(exc)
-            )
+            ))
             return
         if errors:
-            await self.app_instance.main_window.error_dialog(
+            await self.app_instance.main_window.dialog(toga.ErrorDialog(
                 t("environment_error_title"),
                 t("environment_update_error", errors="\n".join(errors)),
-            )
+            ))
         else:
-            await self.app_instance.main_window.info_dialog(
+            await self.app_instance.main_window.dialog(toga.InfoDialog(
                 t("environment_done_title"),
                 t("environment_update_done", name=name),
-            )
+            ))
         await self._on_environment_changed()
 
     @_exclusive("rebuild")
@@ -2397,10 +2397,10 @@ class EnvironmentListView(toga.Box):
             record for record in eligible if self._is_running(record.clone_name)
         ]
         if not targets:
-            await self.app_instance.main_window.info_dialog(
+            await self.app_instance.main_window.dialog(toga.InfoDialog(
                 t("environment_done_title"),
                 t("environment_update_all_running", name=name),
-            )
+            ))
             return
         confirmed = await self._confirm(
             t("environment_update_title"),
@@ -2427,20 +2427,20 @@ class EnvironmentListView(toga.Box):
                     ),
                 )
         except Exception as exc:
-            await self.app_instance.main_window.error_dialog(
+            await self.app_instance.main_window.dialog(toga.ErrorDialog(
                 t("environment_error_title"), str(exc)
-            )
+            ))
             return
         if errors:
-            await self.app_instance.main_window.error_dialog(
+            await self.app_instance.main_window.dialog(toga.ErrorDialog(
                 t("environment_error_title"),
                 t("environment_update_error", errors="\n".join(errors)),
-            )
+            ))
         else:
-            await self.app_instance.main_window.info_dialog(
+            await self.app_instance.main_window.dialog(toga.InfoDialog(
                 t("environment_done_title"),
                 t("environment_update_done", name=name),
-            )
+            ))
         await self._on_environment_changed()
 
     def _needs_update(self, clone_name: str) -> bool:
@@ -2592,15 +2592,15 @@ class EnvironmentListView(toga.Box):
                 None, self.environment_service.backup_environment, name
             )
         except Exception as exc:
-            await self.app_instance.main_window.error_dialog(
+            await self.app_instance.main_window.dialog(toga.ErrorDialog(
                 t("environment_error_title"),
                 t("environment_backup_error", error=str(exc)),
-            )
+            ))
             return
-        await self.app_instance.main_window.info_dialog(
+        await self.app_instance.main_window.dialog(toga.InfoDialog(
             t("environment_done_title"),
             t("environment_backup_done", path=str(path)),
-        )
+        ))
 
     async def _export_template(self, name: str) -> None:
         if not self.app_instance:
@@ -2625,12 +2625,12 @@ class EnvironmentListView(toga.Box):
             )
             Path(target).write_text(spec.to_yaml(), encoding="utf-8")
         except Exception as exc:
-            await window.error_dialog(t("environment_error_title"), str(exc))
+            await window.dialog(toga.ErrorDialog(t("environment_error_title"), str(exc)))
             return
-        await window.info_dialog(
+        await window.dialog(toga.InfoDialog(
             t("environment_done_title"),
             t("env_export_done", path=str(target)),
-        )
+        ))
 
     async def _restore_backup(self, name: str) -> None:
         if not self.app_instance:
@@ -2644,10 +2644,10 @@ class EnvironmentListView(toga.Box):
             return
         if not archive:
             return
-        confirmed = await window.confirm_dialog(
+        confirmed = await window.dialog(toga.ConfirmDialog(
             t("env_btn_restore"),
             t("env_restore_confirm_gui", name=name),
-        )
+        ))
         if not confirmed:
             return
         loop = asyncio.get_running_loop()
@@ -2656,20 +2656,20 @@ class EnvironmentListView(toga.Box):
                 None, self.environment_service.restore_environment, name, Path(archive)
             )
         except Exception as exc:
-            await window.error_dialog(t("environment_error_title"), str(exc))
+            await window.dialog(toga.ErrorDialog(t("environment_error_title"), str(exc)))
             return
         await self._on_environment_changed()
         if errors:
-            await window.error_dialog(
+            await window.dialog(toga.ErrorDialog(
                 t("environment_error_title"), "\n".join(str(e) for e in errors)
-            )
+            ))
         else:
-            await window.info_dialog(
+            await window.dialog(toga.InfoDialog(
                 t("environment_done_title"),
                 t("env_restore_done", apps=", ".join(restored) if restored else "-")
                 + "\n"
                 + t("env_restore_safety", path=str(safety)),
-            )
+            ))
 
     async def on_import_template(self, widget=None) -> None:
         if not self.app_instance or self._importing:
@@ -2695,25 +2695,25 @@ class EnvironmentListView(toga.Box):
             existing_keys = existing.app_keys if existing else set()
             new_apps = [app.key for app in spec.apps if app.key not in existing_keys]
             if not new_apps:
-                await window.info_dialog(
+                await window.dialog(toga.InfoDialog(
                     t("environment_done_title"), t("env_import_no_new")
-                )
+                ))
                 return
-            confirmed = await window.confirm_dialog(
+            confirmed = await window.dialog(toga.ConfirmDialog(
                 t("env_btn_import"),
                 t("env_import_confirm", name=spec.name, apps=", ".join(new_apps)),
-            )
+            ))
             if not confirmed:
                 return
             created = await self.environment_service.import_environment(spec)
             await self._on_environment_changed()
-            await window.info_dialog(
+            await window.dialog(toga.InfoDialog(
                 t("environment_done_title"),
                 t("env_import_done", count=len(created), name=spec.name),
-            )
+            ))
         except Exception as exc:
             logger.exception("Environment template import failed")
-            await window.error_dialog(t("environment_error_title"), str(exc))
+            await window.dialog(toga.ErrorDialog(t("environment_error_title"), str(exc)))
         finally:
             self._importing = False
             if self.top_bar.btn_secondary is not None:
@@ -2722,27 +2722,27 @@ class EnvironmentListView(toga.Box):
     async def _remove(self, name: str) -> None:
         if not self.app_instance:
             return
-        confirmed = await self.app_instance.main_window.confirm_dialog(
+        confirmed = await self.app_instance.main_window.dialog(toga.ConfirmDialog(
             t("environment_remove_title"),
             t("environment_remove_msg", name=name),
-        )
+        ))
         if not confirmed:
             return
-        delete_data = await self.app_instance.main_window.confirm_dialog(
+        delete_data = await self.app_instance.main_window.dialog(toga.ConfirmDialog(
             t("environment_remove_title"),
             t("environment_remove_data_msg"),
-        )
+        ))
         try:
             errors = await self.environment_service.remove_environment(name, with_data=delete_data)
         except Exception as exc:
-            await self.app_instance.main_window.error_dialog(
+            await self.app_instance.main_window.dialog(toga.ErrorDialog(
                 t("environment_error_title"),
                 t("environment_remove_error", error=str(exc)),
-            )
+            ))
             return
         if errors:
-            await self.app_instance.main_window.error_dialog(
+            await self.app_instance.main_window.dialog(toga.ErrorDialog(
                 t("environment_error_title"),
                 "\n".join(errors),
-            )
+            ))
         await self._on_environment_changed()

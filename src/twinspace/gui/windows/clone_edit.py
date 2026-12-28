@@ -355,7 +355,7 @@ class CloneEditWindow(toga.Window):
         try:
             updated = self.get_updated_record()
         except ValueError as err:
-            await self.error_dialog(t("dialog_validation_error_title"), str(err))
+            await self.dialog(toga.ErrorDialog(t("dialog_validation_error_title"), str(err)))
             return
 
         if self.on_save_callback:

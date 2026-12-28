@@ -466,24 +466,24 @@ class RecipeEditWindow(toga.Window):
         try:
             recipe = self.get_recipe_from_form()
         except ValueError as err:
-            await self.error_dialog(
+            await self.dialog(toga.ErrorDialog(
                 t("dialog_validation_error_title"),
                 str(err),
-            )
+            ))
             return
 
         if not recipe.bundle_id or not recipe.app_name:
-            await self.error_dialog(t("dialog_validation_error_title"), t("dialog_validation_error_msg"))
+            await self.dialog(toga.ErrorDialog(t("dialog_validation_error_title"), t("dialog_validation_error_msg")))
             return
 
         if self.on_save_callback:
             try:
                 await self.on_save_callback(recipe)
             except Exception as err:
-                await self.error_dialog(
+                await self.dialog(toga.ErrorDialog(
                     t("dialog_validation_error_title"),
                     t("dialog_recipe_save_failed", error=str(err)),
-                )
+                ))
                 return
         self.close()
 

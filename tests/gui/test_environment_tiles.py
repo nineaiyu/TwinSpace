@@ -6,6 +6,7 @@ from unittest.mock import ANY, AsyncMock, MagicMock
 
 import toga
 
+from tests.gui.dialog_helpers import install_dialog_recorder
 from twinspace.core.app_version import AppUpdate
 from twinspace.core.i18n import t
 from twinspace.core.state import CloneRecord, StateManager
@@ -180,9 +181,9 @@ def test_update_app_rebuilds_only_the_selected_app(toga_app, tmp_path):
     service.update_environment = AsyncMock(return_value=[])
     view = EnvironmentListView(environment_service=service)
     view.app_instance = MagicMock()
-    view.app_instance.main_window.confirm_dialog = AsyncMock(return_value=True)
+    install_dialog_recorder(view.app_instance.main_window)
     view._confirm = AsyncMock(return_value=True)
-    view.app_instance.main_window.info_dialog = AsyncMock()
+    install_dialog_recorder(view.app_instance.main_window)
     view._on_environment_changed = AsyncMock()
 
     asyncio.run(view._update_app("phone1", "zcode", "ZCode-phone1"))
@@ -598,10 +599,9 @@ def test_batch_update_rebuilds_selected_apps_only(toga_app, tmp_path):
     service.update_environment = AsyncMock(return_value=[])
     view = EnvironmentListView(environment_service=service)
     view.app_instance = MagicMock()
-    view.app_instance.main_window.confirm_dialog = AsyncMock(return_value=True)
+    install_dialog_recorder(view.app_instance.main_window)
     view._confirm = AsyncMock(return_value=True)
-    view.app_instance.main_window.info_dialog = AsyncMock()
-    view.app_instance.main_window.error_dialog = AsyncMock()
+    install_dialog_recorder(view.app_instance.main_window)
     view._on_environment_changed = AsyncMock()
     view._environments = service.list_environments()
     view._running_clones = {"WorkBuddy-phone1"}
@@ -630,9 +630,9 @@ def test_batch_update_skips_apps_that_are_already_current(toga_app, tmp_path):
     service.update_environment = AsyncMock(return_value=[])
     view = EnvironmentListView(environment_service=service)
     view.app_instance = MagicMock()
-    view.app_instance.main_window.confirm_dialog = AsyncMock(return_value=True)
+    dialogs = install_dialog_recorder(view.app_instance.main_window)
     view._confirm = AsyncMock(return_value=True)
-    view.app_instance.main_window.info_dialog = AsyncMock()
+    dialogs = install_dialog_recorder(view.app_instance.main_window)
     view._environments = service.list_environments()
     view._update_status = {
         "Chrome-phone1": AppUpdate("2.0", "2.0", False),
@@ -647,9 +647,7 @@ def test_batch_update_skips_apps_that_are_already_current(toga_app, tmp_path):
     asyncio.run(view._batch_update_selected())
 
     service.update_environment.assert_not_awaited()
-    view.app_instance.main_window.info_dialog.assert_awaited_once_with(
-        t("environment_done_title"), t("environment_update_none_selected")
-    )
+    assert dialogs.count("InfoDialog") == 1 and dialogs.titles() == [t("environment_done_title")] and dialogs.messages() == [t("environment_update_none_selected")]
 
 
 def test_batch_update_rebuilds_a_source_rollback(toga_app, tmp_path):
@@ -658,7 +656,7 @@ def test_batch_update_rebuilds_a_source_rollback(toga_app, tmp_path):
     view = EnvironmentListView(environment_service=service)
     view.app_instance = MagicMock()
     view._confirm = AsyncMock(return_value=True)
-    view.app_instance.main_window.info_dialog = AsyncMock()
+    install_dialog_recorder(view.app_instance.main_window)
     view._on_environment_changed = AsyncMock()
     view._environments = service.list_environments()
     view._update_status = {
@@ -684,9 +682,9 @@ def test_update_all_only_touches_outdated_apps(toga_app, tmp_path):
     service.update_environment = AsyncMock(return_value=[])
     view = EnvironmentListView(environment_service=service)
     view.app_instance = MagicMock()
-    view.app_instance.main_window.confirm_dialog = AsyncMock(return_value=True)
+    install_dialog_recorder(view.app_instance.main_window)
     view._confirm = AsyncMock(return_value=True)
-    view.app_instance.main_window.info_dialog = AsyncMock()
+    install_dialog_recorder(view.app_instance.main_window)
     view._on_environment_changed = AsyncMock()
     view._environments = service.list_environments()
     view._update_status = {
@@ -707,7 +705,7 @@ def test_update_all_reports_when_everything_is_current(toga_app, tmp_path):
     service.update_environment = AsyncMock(return_value=[])
     view = EnvironmentListView(environment_service=service)
     view.app_instance = MagicMock()
-    view.app_instance.main_window.info_dialog = AsyncMock()
+    dialogs = install_dialog_recorder(view.app_instance.main_window)
     view._environments = service.list_environments()
     view._update_status = {
         "Chrome-phone1": AppUpdate("2.0", "2.0", False),
@@ -717,9 +715,7 @@ def test_update_all_reports_when_everything_is_current(toga_app, tmp_path):
     asyncio.run(view._update_all("phone1"))
 
     service.update_environment.assert_not_awaited()
-    view.app_instance.main_window.info_dialog.assert_awaited_once_with(
-        t("environment_done_title"), t("environment_update_all_none", name="phone1")
-    )
+    assert dialogs.count("InfoDialog") == 1 and dialogs.titles() == [t("environment_done_title")] and dialogs.messages() == [t("environment_update_all_none", name="phone1")]
 
 
 def test_rebuild_all_rebuilds_every_app_regardless_of_version(toga_app, tmp_path):
@@ -727,9 +723,9 @@ def test_rebuild_all_rebuilds_every_app_regardless_of_version(toga_app, tmp_path
     service.update_environment = AsyncMock(return_value=[])
     view = EnvironmentListView(environment_service=service)
     view.app_instance = MagicMock()
-    view.app_instance.main_window.confirm_dialog = AsyncMock(return_value=True)
+    install_dialog_recorder(view.app_instance.main_window)
     view._confirm = AsyncMock(return_value=True)
-    view.app_instance.main_window.info_dialog = AsyncMock()
+    install_dialog_recorder(view.app_instance.main_window)
     view._on_environment_changed = AsyncMock()
     view._environments = service.list_environments()
     view._update_status = {
@@ -1070,9 +1066,9 @@ def test_update_all_lists_targets_and_skips_running_apps(toga_app, tmp_path):
     service.update_environment = AsyncMock(return_value=[])
     view = EnvironmentListView(environment_service=service)
     view.app_instance = MagicMock()
-    view.app_instance.main_window.confirm_dialog = AsyncMock(return_value=True)
+    install_dialog_recorder(view.app_instance.main_window)
     view._confirm = AsyncMock(return_value=True)
-    view.app_instance.main_window.info_dialog = AsyncMock()
+    install_dialog_recorder(view.app_instance.main_window)
     view._on_environment_changed = AsyncMock()
     view._environments = service.list_environments()
     view._running_clones = {"WorkBuddy-phone1"}
@@ -1098,9 +1094,9 @@ def test_update_all_reports_when_everything_runs(toga_app, tmp_path):
     service.update_environment = AsyncMock(return_value=[])
     view = EnvironmentListView(environment_service=service)
     view.app_instance = MagicMock()
-    view.app_instance.main_window.confirm_dialog = AsyncMock(return_value=True)
+    dialogs = install_dialog_recorder(view.app_instance.main_window)
     view._confirm = AsyncMock(return_value=True)
-    view.app_instance.main_window.info_dialog = AsyncMock()
+    dialogs = install_dialog_recorder(view.app_instance.main_window)
     view._environments = service.list_environments()
     view._running_clones = {"Chrome-phone1", "ZCode-phone1", "WorkBuddy-phone1"}
     view._update_status = {"Chrome-phone1": AppUpdate("1.0", "2.0", True)}
@@ -1108,9 +1104,7 @@ def test_update_all_reports_when_everything_runs(toga_app, tmp_path):
     asyncio.run(view._update_all("phone1"))
 
     service.update_environment.assert_not_awaited()
-    view.app_instance.main_window.info_dialog.assert_awaited_once_with(
-        t("environment_done_title"), t("environment_update_all_running", name="phone1")
-    )
+    assert dialogs.count("InfoDialog") == 1 and dialogs.titles() == [t("environment_done_title")] and dialogs.messages() == [t("environment_update_all_running", name="phone1")]
 
 
 def test_rebuild_all_skips_running_apps(toga_app, tmp_path):
@@ -1118,9 +1112,9 @@ def test_rebuild_all_skips_running_apps(toga_app, tmp_path):
     service.update_environment = AsyncMock(return_value=[])
     view = EnvironmentListView(environment_service=service)
     view.app_instance = MagicMock()
-    view.app_instance.main_window.confirm_dialog = AsyncMock(return_value=True)
+    install_dialog_recorder(view.app_instance.main_window)
     view._confirm = AsyncMock(return_value=True)
-    view.app_instance.main_window.info_dialog = AsyncMock()
+    install_dialog_recorder(view.app_instance.main_window)
     view._on_environment_changed = AsyncMock()
     view._environments = service.list_environments()
     view._running_clones = {"ZCode-phone1"}
@@ -1141,9 +1135,9 @@ def test_batch_rebuild_rebuilds_selected_apps_and_skips_running(toga_app, tmp_pa
     service.update_environment = AsyncMock(return_value=[])
     view = EnvironmentListView(environment_service=service)
     view.app_instance = MagicMock()
-    view.app_instance.main_window.confirm_dialog = AsyncMock(return_value=True)
+    dialogs = install_dialog_recorder(view.app_instance.main_window)
     view._confirm = AsyncMock(return_value=True)
-    view.app_instance.main_window.info_dialog = AsyncMock()
+    dialogs = install_dialog_recorder(view.app_instance.main_window)
     view._on_environment_changed = AsyncMock()
     view._environments = service.list_environments()
     view._running_clones = {"WorkBuddy-phone1"}
@@ -1161,9 +1155,7 @@ def test_batch_rebuild_rebuilds_selected_apps_and_skips_running(toga_app, tmp_pa
     )
     message = view._confirm.await_args.args[1]
     assert "WorkBuddy" in message  # skipped section
-    view.app_instance.main_window.info_dialog.assert_awaited_once_with(
-        t("environment_done_title"), t("environment_batch_rebuild_done", count=2)
-    )
+    assert dialogs.count("InfoDialog") == 1 and dialogs.titles() == [t("environment_done_title")] and dialogs.messages() == [t("environment_batch_rebuild_done", count=2)]
 
 
 def test_batch_rebuild_reports_when_every_selected_app_runs(toga_app, tmp_path):
@@ -1171,9 +1163,9 @@ def test_batch_rebuild_reports_when_every_selected_app_runs(toga_app, tmp_path):
     service.update_environment = AsyncMock(return_value=[])
     view = EnvironmentListView(environment_service=service)
     view.app_instance = MagicMock()
-    view.app_instance.main_window.confirm_dialog = AsyncMock(return_value=True)
+    dialogs = install_dialog_recorder(view.app_instance.main_window)
     view._confirm = AsyncMock(return_value=True)
-    view.app_instance.main_window.info_dialog = AsyncMock()
+    dialogs = install_dialog_recorder(view.app_instance.main_window)
     view._environments = service.list_environments()
     view._running_clones = {"Chrome-phone1", "ZCode-phone1"}
     view._render()
@@ -1185,9 +1177,7 @@ def test_batch_rebuild_reports_when_every_selected_app_runs(toga_app, tmp_path):
     asyncio.run(view._batch_rebuild_selected())
 
     service.update_environment.assert_not_awaited()
-    view.app_instance.main_window.info_dialog.assert_awaited_once_with(
-        t("environment_done_title"), t("environment_batch_update_all_running")
-    )
+    assert dialogs.count("InfoDialog") == 1 and dialogs.titles() == [t("environment_done_title")] and dialogs.messages() == [t("environment_batch_update_all_running")]
 
 
 def test_tile_menu_offers_delete_only_with_callback(toga_app):
@@ -1270,7 +1260,7 @@ def test_delete_clones_reports_progress_on_the_card(toga_app, tmp_path):
     service.clone_service.remove_clone = AsyncMock(return_value=True)
     view = EnvironmentListView(environment_service=service)
     view.app_instance = MagicMock()
-    view.app_instance.main_window.confirm_dialog = AsyncMock(return_value=True)
+    install_dialog_recorder(view.app_instance.main_window)
     view._on_environment_changed = AsyncMock()
     view._environments = service.list_environments()
     view._rebuild_path_index()
@@ -1317,8 +1307,7 @@ def _view_for_delete_tests(toga_app, tmp_path):
     service.clone_service.remove_clone = AsyncMock(return_value=True)
     view = EnvironmentListView(environment_service=service)
     view.app_instance = MagicMock()
-    view.app_instance.main_window.confirm_dialog = AsyncMock(return_value=True)
-    view.app_instance.main_window.error_dialog = AsyncMock()
+    view._dialogs = install_dialog_recorder(view.app_instance.main_window)
     view._on_environment_changed = AsyncMock()
     view._environments = service.list_environments()
     view._render()
@@ -1339,12 +1328,12 @@ def test_delete_clones_confirms_and_removes_the_clone(toga_app, tmp_path):
         "ZCode-phone1", with_data=True
     )
     view._on_environment_changed.assert_awaited_once()
-    view.app_instance.main_window.error_dialog.assert_not_awaited()
+    assert view._dialogs.count("ErrorDialog") == 0
 
 
 def test_delete_clones_cancelled_keeps_the_clone(toga_app, tmp_path):
     view = _view_for_delete_tests(toga_app, tmp_path)
-    view.app_instance.main_window.confirm_dialog = AsyncMock(return_value=False)
+    install_dialog_recorder(view.app_instance.main_window, results=[False])
     record = next(
         r for env in view._environments for r in env.records
         if r.clone_name == "ZCode-phone1"
@@ -1370,7 +1359,7 @@ def test_delete_clones_skips_running_clones(toga_app, tmp_path):
     service.clone_service.remove_clone.assert_awaited_once_with(
         "ZCode-phone1", with_data=True
     )
-    message = view.app_instance.main_window.confirm_dialog.await_args_list[0].args[1]
+    message = view._dialogs.messages()[0]
     assert "WorkBuddy" in message  # skipped-running note
 
 
@@ -1389,8 +1378,8 @@ def test_delete_clones_reports_partial_failures(toga_app, tmp_path):
 
     assert service.clone_service.remove_clone.await_count == 2
     view._on_environment_changed.assert_awaited_once()
-    view.app_instance.main_window.error_dialog.assert_awaited_once()
-    message = view.app_instance.main_window.error_dialog.await_args.args[1]
+    assert view._dialogs.count("ErrorDialog") == 1
+    message = view._dialogs.messages()[-1]
     assert "Chrome-phone1" in message and "boom" in message
 
 
@@ -1454,7 +1443,7 @@ def test_a_second_update_is_ignored_while_one_runs(toga_app, tmp_path):
     service.update_environment = AsyncMock(return_value=[])
     view = EnvironmentListView(environment_service=service)
     view.app_instance = MagicMock()
-    view.app_instance.main_window.confirm_dialog = AsyncMock(return_value=True)
+    dialogs = install_dialog_recorder(view.app_instance.main_window)
     view._confirm = AsyncMock(return_value=True)
     view._environments = service.list_environments()
     view._update_status = {"Chrome-phone1": AppUpdate("1.0", "2.0", True)}
@@ -1463,7 +1452,7 @@ def test_a_second_update_is_ignored_while_one_runs(toga_app, tmp_path):
     asyncio.run(view._update_all("phone1"))
 
     service.update_environment.assert_not_awaited()
-    view.app_instance.main_window.confirm_dialog.assert_not_awaited()
+    assert dialogs.count("ConfirmDialog") == 0
 
 
 def test_tile_updating_caption_takes_over_the_status_row(toga_app):
@@ -1671,7 +1660,7 @@ def test_batch_close_names_the_apps_that_kept_running(toga_app, tmp_path):
     service.quit_environment = MagicMock(return_value=["ZCode-phone1: still running"])
     view = EnvironmentListView(environment_service=service)
     view.app_instance = MagicMock()
-    view.app_instance.main_window.error_dialog = AsyncMock()
+    dialogs = install_dialog_recorder(view.app_instance.main_window)
     view._environments = service.list_environments()
     view._running_clones = {"ZCode-phone1"}
     view._mark_running = MagicMock()
@@ -1681,10 +1670,7 @@ def test_batch_close_names_the_apps_that_kept_running(toga_app, tmp_path):
 
     asyncio.run(view._batch_close_selected())
 
-    view.app_instance.main_window.error_dialog.assert_awaited_once_with(
-        t("environment_quit_error_title"),
-        t("environment_quit_error", apps="ZCode-phone1"),
-    )
+    assert dialogs.count("ErrorDialog") == 1 and dialogs.titles() == [t("environment_quit_error_title")] and dialogs.messages() == [t("environment_quit_error", apps="ZCode-phone1")]
 
 
 def test_tile_name_stays_on_one_line(toga_app):

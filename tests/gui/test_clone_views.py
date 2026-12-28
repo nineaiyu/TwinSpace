@@ -1,6 +1,7 @@
 import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from tests.gui.dialog_helpers import DialogRecorder
 from twinspace.core.app_version import AppUpdate
 from twinspace.core.state import CloneRecord
 from twinspace.gui.services.clone_service import CloneService
@@ -127,26 +128,27 @@ def test_clone_edit_window_validation_and_credential_changed():
             proxy_summary="http://127.0.0.1:7890",
         )
         window = CloneEditWindow(record=record)
-        window.error_dialog = AsyncMock()
+        dialogs = DialogRecorder()
+        window.dialog = dialogs.mock
         window.close = MagicMock()
 
         # Case 1: Invalid port (non-integer or out of range)
         window.input_proxy_port.value = "99999"
         await window.on_save_press(None)
-        window.error_dialog.assert_awaited_once()
+        assert dialogs.count("ErrorDialog") == 1
         assert window.close.call_count == 0
 
         # Case 2: Invalid credential character (e.g. space or quote)
-        window.error_dialog.reset_mock()
+        dialogs.calls.clear()
         window.input_proxy_port.value = "8080"
         window.switch_proxy_auth.value = True
         window.input_proxy_user.value = "bad user name"
         await window.on_save_press(None)
-        window.error_dialog.assert_awaited_once()
+        assert dialogs.count("ErrorDialog") == 1
         assert window.close.call_count == 0
 
         # Case 3: Valid credentials and save callback
-        window.error_dialog.reset_mock()
+        dialogs.calls.clear()
         window.input_proxy_user.value = "good_user"
         window.input_proxy_pass.value = "secret123"
         saved = []
@@ -154,7 +156,7 @@ def test_clone_edit_window_validation_and_credential_changed():
             saved.append(rec)
         window.on_save_callback = mock_save
         await window.on_save_press(None)
-        window.error_dialog.assert_not_awaited()
+        assert dialogs.count("ErrorDialog") == 0
         window.close.assert_called_once()
         assert len(saved) == 1
         assert window.credential_changed is True
@@ -392,7 +394,7 @@ def test_clone_list_view_batch_delete_flow(tmp_path):
         view = CloneListView(clone_service=service)
         mock_app = MagicMock()
         mock_win = MagicMock()
-        mock_win.confirm_dialog = AsyncMock(side_effect=[True, True])
+        mock_win.dialog = DialogRecorder().mock
         mock_app.main_window = mock_win
         view.app_instance = mock_app
         await view.refresh_clones()
@@ -943,15 +945,15 @@ def test_batch_delete_names_running_clones_as_skipped(monkeypatch):
     view = _grid_view_with_frames(monkeypatch)
     view._running_clones = {"App2"}
     view.app_instance = MagicMock()
-    view.app_instance.main_window.confirm_dialog = AsyncMock(return_value=True)
-    view.app_instance.main_window.error_dialog = AsyncMock()
+    dialogs = DialogRecorder()
+    view.app_instance.main_window.dialog = dialogs.mock
     view.clone_service.remove_clone = AsyncMock(return_value=True)
     view.refresh_clones = AsyncMock()
 
     asyncio.run(view.on_delete_clone(view._filtered_clones[:2]))
 
     view.clone_service.remove_clone.assert_awaited_once_with("App1", with_data=True)
-    message = view.app_instance.main_window.confirm_dialog.await_args_list[0].args[1]
+    message = dialogs.messages()[0]
     assert "App2" in message
 
 
@@ -1176,7 +1178,8 @@ def test_update_clone_refreshes_each_clone_right_after_its_rebuild():
 def test_clone_list_refuses_disabled_launch_and_update(toga_app):
     view = CloneListView()
     view.app_instance = MagicMock()
-    view.app_instance.main_window.info_dialog = AsyncMock()
+    dialogs = DialogRecorder()
+    view.app_instance.main_window.dialog = dialogs.mock
     record = CloneRecord(
         clone_name="App1",
         source_app="A1",
@@ -1192,7 +1195,7 @@ def test_clone_list_refuses_disabled_launch_and_update(toga_app):
     with patch("subprocess.Popen") as popen:
         asyncio.run(view.on_launch_clone(record))
     popen.assert_not_called()
-    view.app_instance.main_window.info_dialog.assert_awaited_once()
+    assert dialogs.count("InfoDialog") == 1
 
     with patch.object(view.clone_service, "update_clone", new_callable=AsyncMock) as update:
         asyncio.run(view.on_update_clone(record))

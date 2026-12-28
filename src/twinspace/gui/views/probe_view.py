@@ -111,7 +111,7 @@ class ProbeView(toga.Box):
     async def _show_error(self, title: str, message: str) -> None:
         window = getattr(self.app_instance, "main_window", None)
         if window is not None:
-            await window.error_dialog(title, message)
+            await window.dialog(toga.ErrorDialog(title, message))
 
     def _set_busy(self, busy: bool) -> None:
         self._probing = busy
@@ -128,11 +128,11 @@ class ProbeView(toga.Box):
     async def on_browse_press(self, widget: toga.Button):
         if self.app_instance and hasattr(self.app_instance, "main_window"):
             try:
-                selected_file = await self.app_instance.main_window.open_file_dialog(
+                selected_file = await self.app_instance.main_window.dialog(toga.OpenFileDialog(
                     title=t("dialog_select_app_title"),
                     file_types=["app"],
                     initial_directory=Path("/Applications"),
-                )
+                ))
                 if selected_file:
                     self.input_path.value = str(selected_file)
             except Exception as e:

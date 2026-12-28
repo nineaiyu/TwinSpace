@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from tests.gui.dialog_helpers import DialogRecorder, install_dialog_recorder
 from twinspace.core.models import AppInfo
 from twinspace.gui.services.clone_service import CloneService
 from twinspace.gui.services.probe_service import ProbeService
@@ -65,24 +66,22 @@ def test_wizard_browse_handlers():
     async def _test():
         from twinspace.core.i18n import t
         wizard = WizardWindow()
-        mock_open = AsyncMock(return_value=Path("/Applications/Safari.app"))
-        mock_folder = AsyncMock(return_value=Path("/Users/test/Applications"))
+        dialogs = DialogRecorder(path=Path("/Applications/Safari.app"))
+        wizard.dialog = dialogs.mock
 
-        with patch.object(wizard, "open_file_dialog", mock_open), \
-             patch.object(wizard, "select_folder_dialog", mock_folder):
-            await wizard._on_browse_app(None)
-            assert wizard.input_app_path.value == "/Applications/Safari.app"
-            mock_open.assert_called_once_with(
-                title=t("dialog_select_app_title"),
-                file_types=["app"],
-                initial_directory=Path("/Applications"),
-            )
+        await wizard._on_browse_app(None)
+        assert wizard.input_app_path.value == "/Applications/Safari.app"
+        assert dialogs.kinds() == ["OpenFileDialog"]
+        assert dialogs.titles() == [t("dialog_select_app_title")]
+        assert dialogs.calls[0]._impl.native.allowedFileTypes == ["app"]
 
-            await wizard._on_browse_dest(None)
-            assert wizard.input_dest_dir.value == "/Users/test/Applications"
+        dialogs.path = Path("/Users/test/Applications")
+        await wizard._on_browse_dest(None)
+        assert wizard.input_dest_dir.value == "/Users/test/Applications"
 
-            await wizard._on_browse_data(None)
-            assert wizard.input_data_dir.value == "/Users/test/Applications"
+        await wizard._on_browse_data(None)
+        assert wizard.input_data_dir.value == "/Users/test/Applications"
+        assert dialogs.kinds() == ["OpenFileDialog", "SelectFolderDialog", "SelectFolderDialog"]
 
     asyncio.run(_test())
 
@@ -143,7 +142,7 @@ def test_wizard_execute_clone_bundle_id_resolution(tmp_path: Path, custom_icon):
             return MagicMock()
 
         wizard.clone_service.create_clone = mock_create_clone
-        wizard.info_dialog = AsyncMock()
+        install_dialog_recorder(wizard)
 
         await wizard._execute_clone()
         assert created_task is not None
@@ -173,12 +172,12 @@ def test_wizard_execute_clone_ios_app_shows_error(tmp_path: Path):
 
         mock_create = AsyncMock()
         wizard.clone_service.create_clone = mock_create
-        wizard.error_dialog = AsyncMock()
+        dialogs = install_dialog_recorder(wizard)
 
         await wizard._execute_clone()
         mock_create.assert_not_called()
-        wizard.error_dialog.assert_called_once()
-        error_title, error_message = wizard.error_dialog.call_args[0]
+        assert dialogs.count("ErrorDialog") == 1
+        error_message = dialogs.messages()[0]
         assert "iOS on Mac Wrapper" in error_message or "不支持 iOS on Mac Wrapper 应用" in error_message
 
     asyncio.run(_test())
@@ -189,7 +188,7 @@ def test_wizard_step1_ios_app_shows_error_dialog(tmp_path: Path):
         clone_service = CloneService(state_file=tmp_path / "clones.yaml")
         wizard = WizardWindow(clone_service=clone_service)
         wizard.input_app_path.value = "/Applications/小宇宙.app"
-        wizard.error_dialog = AsyncMock()
+        dialogs = install_dialog_recorder(wizard)
 
         mock_info = AppInfo(
             path=Path("/Applications/小宇宙.app"),
@@ -203,8 +202,8 @@ def test_wizard_step1_ios_app_shows_error_dialog(tmp_path: Path):
         with patch("twinspace.core.app_inspector.AppInspector.inspect", return_value=mock_info):
             await wizard.go_next()
             assert wizard.current_step == 1
-            wizard.error_dialog.assert_called_once()
-            _, err_msg = wizard.error_dialog.call_args[0]
+            assert dialogs.count("ErrorDialog") == 1
+            err_msg = dialogs.messages()[0]
             assert "iOS on Mac Wrapper" in err_msg or "不支持 iOS on Mac Wrapper 应用" in err_msg
 
     asyncio.run(_test())
@@ -269,7 +268,7 @@ def test_wizard_proxy_auth_configuration_and_keychain(tmp_path: Path):
         state_file = tmp_path / "clones.yaml"
         clone_service = CloneService(state_file=state_file)
         wizard = WizardWindow(clone_service=clone_service)
-        wizard.info_dialog = AsyncMock()
+        install_dialog_recorder(wizard)
 
         # Mock app info for Step 1
         wizard.input_app_path.value = "/Applications/WeChat.app"
@@ -323,8 +322,7 @@ def test_wizard_proxy_auth_configuration_and_keychain(tmp_path: Path):
                 return MagicMock()
 
             wizard.clone_service.create_clone = mock_create_clone
-            wizard.error_dialog = AsyncMock()
-            wizard.info_dialog = AsyncMock()
+            install_dialog_recorder(wizard)
 
             await wizard.go_next()
 
@@ -349,7 +347,7 @@ def test_wizard_proxy_auth_configuration_and_keychain(tmp_path: Path):
 def test_wizard_step6_validation_error(tmp_path: Path):
     async def _test():
         wizard = WizardWindow()
-        wizard.error_dialog = AsyncMock()
+        dialogs = install_dialog_recorder(wizard)
         wizard.current_step = 6
         wizard.switch_proxy.value = True
         wizard.input_proxy_host.value = "127.0.0.1"
@@ -357,16 +355,16 @@ def test_wizard_step6_validation_error(tmp_path: Path):
 
         await wizard.go_next()
         assert wizard.current_step == 6
-        wizard.error_dialog.assert_awaited_once()
+        assert dialogs.count("ErrorDialog") == 1
 
-        wizard.error_dialog.reset_mock()
+        dialogs.calls.clear()
         wizard.input_proxy_port.value = "1080"
         wizard.switch_proxy_auth.value = True
         wizard.input_proxy_user.value = "invalid user with spaces"
 
         await wizard.go_next()
         assert wizard.current_step == 6
-        wizard.error_dialog.assert_awaited_once()
+        assert dialogs.count("ErrorDialog") == 1
 
     asyncio.run(_test())
 
@@ -383,8 +381,10 @@ def test_wizard_icon_selection_reset_and_cancel(tmp_path):
         assert wizard.icon_path is None
         assert not wizard.btn_reset_icon.enabled
 
-        with patch.object(wizard, "open_file_dialog", AsyncMock(return_value=custom_path)):
-            await wizard._on_browse_icon(None)
+        dialogs = DialogRecorder(path=custom_path)
+        wizard.dialog = dialogs.mock
+
+        await wizard._on_browse_icon(None)
         assert wizard.icon_path == custom_path
         assert wizard.icon_preview.image.path == custom_path
         assert wizard.btn_reset_icon.enabled
@@ -392,17 +392,17 @@ def test_wizard_icon_selection_reset_and_cancel(tmp_path):
         wizard.current_step = 4
         await wizard.go_prev()
         assert wizard.icon_path == custom_path
-        with patch.object(wizard, "open_file_dialog", AsyncMock(return_value=None)):
-            await wizard._on_browse_icon(None)
+        dialogs.path = None
+        await wizard._on_browse_icon(None)
         assert wizard.icon_path == custom_path
 
         corrupt = tmp_path / "corrupt.icns"
         corrupt.write_bytes(b"not an icon")
         for invalid in (tmp_path / "missing.icns", custom_path.with_suffix(".png"), corrupt):
-            wizard.error_dialog = AsyncMock()
-            with patch.object(wizard, "open_file_dialog", AsyncMock(return_value=invalid)):
-                await wizard._on_browse_icon(None)
-            wizard.error_dialog.assert_awaited_once()
+            dialogs.path = invalid
+            dialogs.calls.clear()
+            await wizard._on_browse_icon(None)
+            assert dialogs.count("ErrorDialog") == 1
             assert wizard.icon_path == custom_path
 
         wizard._on_reset_icon(None)

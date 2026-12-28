@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 import toga
 
+from tests.gui.dialog_helpers import DialogRecorder
 from twinspace.core.logger import get_logger, read_logs, setup_logging
 from twinspace.gui.views.logs_view import LogsView
 from twinspace.gui.views.settings_view import SettingsView
@@ -150,7 +151,6 @@ def test_settings_view_labels_rendered_correctly():
 
 def test_settings_view_default_proxy_auth_keychain(tmp_path, monkeypatch):
     async def _test():
-        from unittest.mock import AsyncMock
 
         from twinspace.core import config
         from twinspace.core.config import get_config_value
@@ -169,7 +169,7 @@ def test_settings_view_default_proxy_auth_keychain(tmp_path, monkeypatch):
 
         mock_app = MagicMock()
         mock_app.main_window = MagicMock()
-        mock_app.main_window.info_dialog = AsyncMock()
+        mock_app.main_window.dialog = DialogRecorder().mock
 
         view = SettingsView(app=mock_app)
         assert view.switch_proxy.value is False
@@ -221,7 +221,6 @@ def test_settings_view_default_proxy_auth_keychain(tmp_path, monkeypatch):
 
 def test_settings_view_proxy_validation_errors(tmp_path: Path, monkeypatch):
     async def _test():
-        from unittest.mock import AsyncMock
 
         from twinspace.core import config
         test_cfg_file = tmp_path / "config.yaml"
@@ -230,24 +229,24 @@ def test_settings_view_proxy_validation_errors(tmp_path: Path, monkeypatch):
 
         mock_app = MagicMock()
         mock_app.main_window = MagicMock()
-        mock_app.main_window.error_dialog = AsyncMock()
-        mock_app.main_window.info_dialog = AsyncMock()
+        dialogs = DialogRecorder()
+        mock_app.main_window.dialog = dialogs.mock
 
         view = SettingsView(app=mock_app)
         view.switch_proxy.value = True
         view.input_proxy_port.value = "invalid_port"
 
         await view.on_save_settings(None)
-        mock_app.main_window.error_dialog.assert_awaited_once()
-        mock_app.main_window.info_dialog.assert_not_awaited()
+        assert dialogs.count("ErrorDialog") == 1
+        assert dialogs.count("InfoDialog") == 0
 
-        mock_app.main_window.error_dialog.reset_mock()
+        dialogs.calls.clear()
         view.input_proxy_port.value = "1080"
         view.switch_proxy_auth.value = True
         view.input_proxy_user.value = "user with space"
         await view.on_save_settings(None)
-        mock_app.main_window.error_dialog.assert_awaited_once()
-        mock_app.main_window.info_dialog.assert_not_awaited()
+        assert dialogs.count("ErrorDialog") == 1
+        assert dialogs.count("InfoDialog") == 0
 
     asyncio.run(_test())
 

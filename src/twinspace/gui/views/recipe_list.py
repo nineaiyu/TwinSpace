@@ -393,10 +393,10 @@ class RecipeListView(toga.Box):
             return
         if self.app_instance and hasattr(self.app_instance, "main_window"):
             name = app_name or bundle_id
-            confirmed = await self.app_instance.main_window.confirm_dialog(
+            confirmed = await self.app_instance.main_window.dialog(toga.ConfirmDialog(
                 t("dialog_recipe_delete_confirm_title"),
                 t("dialog_recipe_delete_confirm_msg", name=name),
-            )
+            ))
             if not confirmed:
                 return
 
@@ -431,27 +431,27 @@ class RecipeListView(toga.Box):
         if self.app_instance and hasattr(self.app_instance, "main_window"):
             if total_custom == 1 and total_builtin == 0:
                 item = active_items[0]
-                confirmed = await self.app_instance.main_window.confirm_dialog(
+                confirmed = await self.app_instance.main_window.dialog(toga.ConfirmDialog(
                     t("dialog_recipe_delete_confirm_title"),
                     t("dialog_recipe_delete_confirm_msg", name=item["app_name"]),
-                )
+                ))
                 if not confirmed:
                     return
             elif total_builtin == 0:
                 names_summary = ", ".join(r["app_name"] for r in active_items[:6])
                 if total_custom > 6:
                     names_summary += f" ... (+{total_custom - 6})"
-                confirmed = await self.app_instance.main_window.confirm_dialog(
+                confirmed = await self.app_instance.main_window.dialog(toga.ConfirmDialog(
                     t("dialog_recipe_batch_delete_confirm_title"),
                     t("dialog_recipe_batch_delete_confirm_msg", count=total_custom, names=names_summary),
-                )
+                ))
                 if not confirmed:
                     return
             else:  # Mixed selection: total_custom >= 1 and total_builtin >= 1
                 names_summary = ", ".join(r["app_name"] for r in active_items[:6])
                 if total_custom > 6:
                     names_summary += f" ... (+{total_custom - 6})"
-                confirmed = await self.app_instance.main_window.confirm_dialog(
+                confirmed = await self.app_instance.main_window.dialog(toga.ConfirmDialog(
                     t("dialog_recipe_batch_delete_confirm_mixed_title"),
                     t(
                         "dialog_recipe_batch_delete_confirm_mixed_msg",
@@ -459,7 +459,7 @@ class RecipeListView(toga.Box):
                         builtin_count=total_builtin,
                         names=names_summary,
                     ),
-                )
+                ))
                 if not confirmed:
                     return
 
@@ -492,13 +492,13 @@ class RecipeListView(toga.Box):
             succ_count = total_custom - len(failed_list)
             err_details = "\n".join(f"- {name}: {err}" for name, err in failed_list)
             if total_custom > 1:
-                await self.app_instance.main_window.error_dialog(
+                await self.app_instance.main_window.dialog(toga.ErrorDialog(
                     t("dialog_batch_summary_title"),
                     t("dialog_batch_summary_msg", success=succ_count, failed=len(failed_list), errors=err_details),
-                )
+                ))
             else:
-                await self.app_instance.main_window.error_dialog(
+                await self.app_instance.main_window.dialog(toga.ErrorDialog(
                     t("dialog_error_title"),
                     failed_list[0][1],
-                )
+                ))
 

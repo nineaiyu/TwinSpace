@@ -1,6 +1,7 @@
 import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from tests.gui.dialog_helpers import DialogRecorder
 from twinspace.gui.services.recipe_service import RecipeService
 from twinspace.gui.views.recipe_list import RecipeListView
 from twinspace.gui.windows.recipe_edit import RecipeEditWindow
@@ -198,8 +199,8 @@ def test_recipe_list_view_delete_workflows():
 
         app_mock = MagicMock()
         main_window_mock = MagicMock()
-        main_window_mock.confirm_dialog = AsyncMock(return_value=True)
-        main_window_mock.error_dialog = AsyncMock()
+        dialogs = DialogRecorder()
+        main_window_mock.dialog = dialogs.mock
         app_mock.main_window = main_window_mock
 
         view = RecipeListView(recipe_service=service_mock, app=app_mock)
@@ -212,9 +213,9 @@ def test_recipe_list_view_delete_workflows():
         with patch.object(view, "get_selected_recipe_items", return_value=[custom1]):
             await view.on_delete_recipe(view.btn_delete)
             service_mock.delete_custom_recipe.assert_called_once_with("com.c1")
-            assert main_window_mock.confirm_dialog.call_count == 1
+            assert dialogs.count("ConfirmDialog") == 1
         service_mock.delete_custom_recipe.reset_mock()
-        main_window_mock.confirm_dialog.reset_mock()
+        dialogs.calls.clear()
 
         # Test Case 2: Pure batch delete (2 custom recipes)
         with patch.object(view, "get_selected_recipe_items", return_value=[custom1, custom2]):
@@ -223,23 +224,23 @@ def test_recipe_list_view_delete_workflows():
             service_mock.delete_custom_recipe.assert_any_call("com.c1")
             service_mock.delete_custom_recipe.assert_any_call("com.c2")
         service_mock.delete_custom_recipe.reset_mock()
-        main_window_mock.confirm_dialog.reset_mock()
+        dialogs.calls.clear()
 
         # Test Case 3: Mixed batch delete (1 custom + 1 built-in) -> only deletes custom
         with patch.object(view, "get_selected_recipe_items", return_value=[custom1, builtin1]):
             await view.on_delete_recipe(view.btn_delete)
             service_mock.delete_custom_recipe.assert_called_once_with("com.c1")
             # Check confirmation message contains custom and builtin notices
-            call_args = main_window_mock.confirm_dialog.call_args[0]
-            assert "com.c1" in call_args[1] or "Custom1" in call_args[1]
+            message = dialogs.messages()[-1]
+            assert "com.c1" in message or "Custom1" in message
         service_mock.delete_custom_recipe.reset_mock()
-        main_window_mock.confirm_dialog.reset_mock()
+        dialogs.calls.clear()
 
         # Test Case 4: Pure built-in selection -> no-op
         with patch.object(view, "get_selected_recipe_items", return_value=[builtin1]):
             await view.on_delete_recipe(view.btn_delete)
             service_mock.delete_custom_recipe.assert_not_called()
-            main_window_mock.confirm_dialog.assert_not_called()
+            assert dialogs.count("ConfirmDialog") == 0
 
     asyncio.run(_test())
 
