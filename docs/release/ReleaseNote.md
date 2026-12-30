@@ -2,6 +2,11 @@ English | [简体中文](ReleaseNote_zh.md)
 
 # TwinSpace Release Notes
 
+## [v1.12.5] - 2026-12-30
+
+### 🩹 Fixes
+- **Source Apps / Environments cards wrapped early with blank space on the right**: the tile grid hard-capped rows at 6 items and only refreshed the active page's width on window resize, so on a wide window the seventh clone dropped to a second row and pages opened after a resize kept their default width. Column counts now follow the card's actual usable width (no 6-column cap, accounting for card horizontal padding and tile margins), and mounted pages sync to the current window width; flex cards on the Clones and Recipes pages still fill the row.
+
 ## [v1.12.4] - 2026-12-30
 
 ### 🩹 Fixes

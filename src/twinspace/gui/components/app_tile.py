@@ -39,14 +39,18 @@ PILL_HEIGHT = 2 * PILL_PADDING + ICON_SIZE + PILL_GAP + CAPTION_HEIGHT
 PILL_CORNER_RADIUS = 12.0
 
 TILE_COLUMNS_MIN = 2
-TILE_COLUMNS_MAX = 6
-CARD_HORIZONTAL_PADDING = 32.0
+# Generous safety ceiling only; the real limit is how many tiles fit in the
+# available card width, so wide windows fill the row instead of wrapping early.
+TILE_COLUMNS_MAX = 24
+# Card inner content margins: 18pt on each side.
+CARD_HORIZONTAL_PADDING = 36.0
 
 
 def compute_tile_columns(available_width: float) -> int:
     """Return how many app tiles fit in one row of an environment card."""
     usable = max(0.0, float(available_width) - CARD_HORIZONTAL_PADDING)
-    columns = int((usable + TILE_GAP) // (TILE_WIDTH + TILE_GAP))
+    # Each tile is TILE_WIDTH wide plus 6pt margins on both sides (TILE_GAP).
+    columns = int(usable // (TILE_WIDTH + TILE_GAP))
     return max(TILE_COLUMNS_MIN, min(TILE_COLUMNS_MAX, columns))
 
 

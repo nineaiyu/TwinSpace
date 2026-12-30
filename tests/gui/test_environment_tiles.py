@@ -66,11 +66,18 @@ def _environment_state(tmp_path, count: int = 3) -> StateManager:
 
 def test_compute_tile_columns_clamps_to_supported_range():
     assert compute_tile_columns(200) == TILE_COLUMNS_MIN
-    assert compute_tile_columns(1600) == TILE_COLUMNS_MAX
+    assert compute_tile_columns(10000) == TILE_COLUMNS_MAX
 
     widths = [compute_tile_columns(width) for width in (320, 500, 700, 900, 1100, 1400)]
     assert widths == sorted(widths)
     assert all(TILE_COLUMNS_MIN <= value <= TILE_COLUMNS_MAX for value in widths)
+
+
+def test_wide_cards_fill_rows_beyond_six_tiles():
+    # A wide window must show all seven tiles on one row instead of wrapping
+    # the seventh while empty space remains on the right.
+    assert compute_tile_columns(1012 + 156) == 7
+    assert compute_tile_columns(1600) == 10
 
 
 def test_default_window_width_fits_six_tiles_in_one_row():

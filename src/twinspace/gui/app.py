@@ -601,6 +601,22 @@ class TwinSpaceApp(toga.App):
         self._last_auto_refresh[view_name] = now
         self.safe_create_task(factory())
 
+    def _sync_view_width(self, view) -> None:
+        """Tell a mounted view the current window width.
+
+        Views are built lazily and only the active view receives resize
+        callbacks. Without this, a page opened after the window was resized
+        keeps its default width and wraps its tile grid before filling the row.
+        """
+        on_resize = getattr(view, "on_window_resize", None)
+        if on_resize is None:
+            return
+        try:
+            width = int(self.main_window.size[0])
+        except Exception:
+            return
+        on_resize(width)
+
     def switch_view(self, view_name: str):
         """Switch right content area between feature views."""
         if self._maybe_refresh_appearance():
@@ -616,6 +632,7 @@ class TwinSpaceApp(toga.App):
         if view is None:
             return
         self.content_container.add(view)
+        self._sync_view_width(view)
 
         if view_name == "clones":
             self._auto_refresh(view_name, view.refresh_clones)
