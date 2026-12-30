@@ -24,10 +24,13 @@ def test_recipe_list_shows_all():
     runner = CliRunner(env={"COLUMNS": "160"})
     result = runner.invoke(cli, ["recipe", "list"])
     assert result.exit_code == 0
-    # Count occurrences of strategy types
+    # Count occurrences of strategy types (built-in plus any local overrides)
     hard_count = result.output.count("hard_clone")
     soft_count = result.output.count("soft_clone")
-    assert hard_count + soft_count == len(list(RecipeLoader.BUILTIN_DIR.glob("*.yaml")))
+    builtin_count = len(list(RecipeLoader.BUILTIN_DIR.glob("*.yaml")))
+    local_dir = RecipeLoader.get_local_dir()
+    custom_count = len(list(local_dir.glob("*.yaml"))) if local_dir.is_dir() else 0
+    assert hard_count + soft_count == builtin_count + custom_count
 
 
 def test_recipe_list_sorted():

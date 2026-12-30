@@ -2,6 +2,11 @@
 
 # TwinSpace 更新日志 (Release Notes)
 
+## [v1.12.4] - 2026-12-30
+
+### 🩹 修复
+- **ZCode 分身启动即报「后台运行时异常退出。正在运行的任务和子代理已中断。」**：ZCode 的 agent 服务（以及 node-repl 浏览器代理）会在 `TMPDIR` 下创建名为 `znr-<uuid>.sock` 的 unix socket，而 macOS 的 socket 路径上限是 104 字节（含结尾 NUL）。分身数据目录本身已有 59~61 字符，再嵌套一层 `Tmp/` 后 socket 路径达到 104~106 字节，`bind()` 直接报 `EINVAL`，agent 进程以退出码 1 退出并每 0.5 秒重启一次，所以分身一打开就弹异常退出、任务也无法运行。`TMPDIR` 现在改到短路径 `/tmp/twinspace/<分身 bundle id>/`（与 Trae 相同的修复），socket 路径降到 86 字节。已有的 ZCode 分身执行一次「更新」即可生效。
+
 ## [v1.12.3] - 2026-12-28
 
 ### 🩹 修复

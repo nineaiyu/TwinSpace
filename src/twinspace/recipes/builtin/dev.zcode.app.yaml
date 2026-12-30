@@ -7,7 +7,14 @@ seed_preferences: false
 launch_args: []
 environment_injection:
   HOME: '{{TWINSPACE_DATA_DIR}}/Home'
-  TMPDIR: '{{TWINSPACE_DATA_DIR}}/Tmp/'
+  # ZCode's agent services (zcode-agent / node-repl browser broker) create unix
+  # sockets under TMPDIR as znr-<uuid>.sock. macOS caps sun_path at 104 bytes
+  # (including the NUL), and the clone data directory is already ~58-61
+  # characters, so a nested Tmp/ path pushes the socket path over the limit.
+  # bind() fails with EINVAL and the agent process exits(1) on startup, which
+  # surfaces as "后台运行时异常退出。正在运行的任务和子代理已中断。". Keep TMPDIR on a
+  # short absolute path.
+  TMPDIR: '/tmp/twinspace/{{TWINSPACE_BUNDLE_ID}}/'
   ZCODE_DESKTOP_APPLICATION_NAME: '{{TWINSPACE_CLONE_NAME}}'
   ZCODE_DESKTOP_HOME_DIR: '{{TWINSPACE_DATA_DIR}}/Home'
   ZCODE_DESKTOP_USER_DATA_DIR: '{{TWINSPACE_DATA_DIR}}/UserData'

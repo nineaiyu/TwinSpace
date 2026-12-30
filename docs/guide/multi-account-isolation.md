@@ -61,7 +61,9 @@ ZCode 内置 recipe 注入：
 
 ```yaml
 HOME: '{{TWINSPACE_DATA_DIR}}/Home'
-TMPDIR: '{{TWINSPACE_DATA_DIR}}/Tmp/'
+# ZCode 的 agent 会在 TMPDIR 下创建 znr-<uuid>.sock；macOS socket 路径上限 104 字节，
+# 嵌套在分身数据目录里会超限（EINVAL），所以 TMPDIR 使用短路径（与 Trae 相同）
+TMPDIR: '/tmp/twinspace/{{TWINSPACE_BUNDLE_ID}}/'
 ZCODE_DESKTOP_APPLICATION_NAME: '{{TWINSPACE_CLONE_NAME}}'
 ZCODE_DESKTOP_HOME_DIR: '{{TWINSPACE_DATA_DIR}}/Home'
 ZCODE_DESKTOP_USER_DATA_DIR: '{{TWINSPACE_DATA_DIR}}/UserData'

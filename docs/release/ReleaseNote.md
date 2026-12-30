@@ -2,6 +2,11 @@ English | [简体中文](ReleaseNote_zh.md)
 
 # TwinSpace Release Notes
 
+## [v1.12.4] - 2026-12-30
+
+### 🩹 Fixes
+- **ZCode clones crashed on launch with "background runtime exited unexpectedly; running tasks and subagents were interrupted"**: ZCode's agent service (and the node-repl browser broker) creates unix sockets under `TMPDIR` named `znr-<uuid>.sock`; macOS caps a unix socket path at 104 bytes including the trailing NUL, and the clone data directory is already 59–61 characters, so the nested `Tmp/` path pushed the socket path to 104–106 bytes. `bind()` failed with `EINVAL`, the agent process exited with code 1 and restarted every half second, so every clone showed the crash banner and no task could run. `TMPDIR` now points at the short `/tmp/twinspace/<clone bundle id>/` path (same fix already applied to Trae), bringing the socket path down to 86 bytes. Run "Update" once on existing ZCode clones to apply it.
+
 ## [v1.12.3] - 2026-12-28
 
 ### 🩹 Fixes

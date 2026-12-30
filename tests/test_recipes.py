@@ -312,6 +312,7 @@ def test_load_builtin_zcode_isolation_recipe():
     assert env["TWINSPACE_COCOA_HOME_HOOK"] == "1"
     assert env["TWINSPACE_OAUTH_SCHEMES"] == "zcode"
     assert env["TWINSPACE_BROWSER_DATA_DIR"] == "{{TWINSPACE_ENV_DIR}}/Browser"
+    assert env["TMPDIR"] == "/tmp/twinspace/{{TWINSPACE_BUNDLE_ID}}/"
     assert env["TMPDIR"].endswith("/")
     assert "Library/Keychains" in recipe.symlink_whitelist
     assert "ZCODE_UPDATE_FEED_URL" in env
