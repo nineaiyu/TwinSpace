@@ -25,9 +25,11 @@ def enclosing_bundle(path: str) -> str:
     (``…/ZCode-b1.app/Contents/MacOS/ZCode-b1``) and nested helper bundles for
     Electron apps (``…/Contents/Frameworks/ZCode Helper.app``). Clones are
     indexed by their bundle path, so both have to be mapped onto ``…/ZCode-b1.app``.
+    PlugIns extensions (``*.appex``) are hosted by macOS independently of the
+    app and are deliberately not folded onto the clone bundle.
     """
     text = str(path or "")
-    if not text:
+    if not text or ".appex" in text:
         return ""
     marker = ".app/"
     index = text.find(marker)

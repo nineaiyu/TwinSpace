@@ -149,6 +149,11 @@ def _process_rows() -> list[tuple[str, str]]:
     return rows
 
 
+def _is_bundle_extension(path: str) -> bool:
+    """True for PlugIns/*.appex processes hosted by macOS, not by the app."""
+    return "/Contents/PlugIns/" in os.path.realpath(path)
+
+
 def _clone_process_pids(needle: str, rows: list[tuple[str, str]]) -> list[str]:
     """PIDs of a clone: helpers by bundle path, main process by executable path."""
     if not needle.endswith(".app"):
@@ -158,15 +163,22 @@ def _clone_process_pids(needle: str, rows: list[tuple[str, str]]) -> list[str]:
     needles = tuple(dict.fromkeys((needle, bundle)))
     pids: list[str] = []
     for pid, command in rows:
+        first = command.split(None, 1)[0]
+        # Finder Sync and other .appex extensions live inside Contents/PlugIns
+        # but are launched by macOS and outlive the app; they are not evidence
+        # that the clone itself is running.
+        if _is_bundle_extension(first):
+            continue
         # Helpers start with their own path inside the bundle. A shell/grep/open
         # command that merely *mentions* the path is not a running clone.
         if command.startswith(needles):
             pids.append(pid)
             continue
-        first = command.split(None, 1)[0]
         if os.path.basename(first) not in names:
             continue
         executable = os.path.realpath(_process_executable_path(pid))
+        if _is_bundle_extension(executable):
+            continue
         if executable.startswith(bundle + os.sep):
             pids.append(pid)
     return pids

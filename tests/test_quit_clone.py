@@ -112,6 +112,42 @@ def test_clone_pids_ignores_a_same_named_process_outside_the_bundle(monkeypatch,
     assert state_module.clone_pids(bundle) == []
 
 
+def test_clone_pids_ignores_finder_sync_extension(monkeypatch, tmp_path):
+    """PlugIns/*.appex are hosted by macOS and outlive the app itself."""
+    bundle = tmp_path / "WorkBuddy-hx1.app"
+    resolved = os.path.realpath(bundle)
+    extension = (
+        f"{resolved}/Contents/PlugIns/WorkBuddyFinderSync.appex"
+        "/Contents/MacOS/WorkBuddyFinderSync"
+    )
+    _fake_process_table(
+        monkeypatch,
+        [("800", f'{extension} -AppleLanguages ("zh-Hans-CN")')],
+        {"800": extension},
+    )
+
+    assert state_module.clone_pids(bundle) == []
+    assert state_module.is_clone_running(bundle) is False
+
+
+def test_clone_pids_keeps_helper_alongside_extension(monkeypatch, tmp_path):
+    bundle = tmp_path / "WorkBuddy-hx1.app"
+    resolved = os.path.realpath(bundle)
+    helper = f"{resolved}/Contents/Frameworks/WorkBuddy Helper.app/Contents/MacOS/WorkBuddy Helper"
+    extension = (
+        f"{resolved}/Contents/PlugIns/WorkBuddyFinderSync.appex"
+        "/Contents/MacOS/WorkBuddyFinderSync"
+    )
+    _fake_process_table(
+        monkeypatch,
+        [("800", extension), ("801", f"{helper} --type=gpu-process")],
+        {"800": extension, "801": helper},
+    )
+
+    assert state_module.clone_pids(bundle) == ["801"]
+    assert state_module.is_clone_running(bundle) is True
+
+
 def test_clone_pids_ignores_commands_that_merely_mention_the_path(monkeypatch, tmp_path):
     bundle = tmp_path / "ZCode-b1.app"
     resolved = os.path.realpath(bundle)

@@ -68,6 +68,36 @@ def test_enclosing_bundle_folds_executables_and_helpers():
     assert enclosing_bundle("") == ""
 
 
+def test_enclosing_bundle_ignores_app_extensions():
+    assert (
+        enclosing_bundle(
+            "/Apps/WorkBuddy-hx1.app/Contents/PlugIns/"
+            "WorkBuddyFinderSync.appex/Contents/MacOS/WorkBuddyFinderSync"
+        )
+        == ""
+    )
+    assert (
+        enclosing_bundle(
+            "/Apps/WorkBuddy-hx1.app/Contents/PlugIns/WorkBuddyFinderSync.appex"
+        )
+        == ""
+    )
+
+
+def test_extension_snapshot_entry_does_not_mark_clone_running(toga_app, tmp_path):
+    view = _view(tmp_path)
+    record = next(
+        item
+        for item in view._environments[0].records
+        if item.clone_name == "WorkBuddy-phone1"
+    )
+    view._monitor = _FakeMonitor(
+        [f"{record.dest_path}/Contents/PlugIns/WorkBuddyFinderSync.appex"]
+    )
+
+    assert view._snapshot_running_clones() == set()
+
+
 def test_executable_path_marks_the_clone_as_running(toga_app, tmp_path):
     view = _view(tmp_path)
     record = next(

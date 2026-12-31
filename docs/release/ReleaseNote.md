@@ -2,6 +2,11 @@ English | [简体中文](ReleaseNote_zh.md)
 
 # TwinSpace Release Notes
 
+## [v1.12.6] - 2026-12-31
+
+### 🩹 Fixes
+- **Clones with Finder Sync extensions always showed as "Running"**: macOS loads `Contents/PlugIns/*.appex` extensions (e.g. `WorkBuddyFinderSync.appex`) at login independently of the app, while running-state detection matched any process whose command line started with the clone bundle path. Clones such as WorkBuddy therefore stayed green even when the app was closed — including right after a reboot — and Quit requests also sent SIGTERM to the extension. Running-state detection and quit-signal targeting now exclude `Contents/PlugIns/` processes, and NSWorkspace path folding ignores `.appex` bundles.
+
 ## [v1.12.5] - 2026-12-30
 
 ### 🩹 Fixes

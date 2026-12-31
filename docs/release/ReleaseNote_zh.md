@@ -2,6 +2,11 @@
 
 # TwinSpace 更新日志 (Release Notes)
 
+## [v1.12.6] - 2026-12-31
+
+### 🩹 修复
+- **带 Finder Sync 扩展的分身一直显示「运行中」**：macOS 会在登录时独立加载 `Contents/PlugIns/*.appex` 扩展（如 `WorkBuddyFinderSync.appex`），而运行态判定此前只要命令行以分身 bundle 路径开头就计入运行，导致 WorkBuddy 等分身即使没启动、甚至重启电脑后绿点仍常亮，关闭时还会向扩展误发 SIGTERM。现在运行态判定与关闭信号目标均排除 `Contents/PlugIns/` 下的进程，NSWorkspace 路径折叠也忽略 `.appex` 扩展。
+
 ## [v1.12.5] - 2026-12-30
 
 ### 🩹 修复
